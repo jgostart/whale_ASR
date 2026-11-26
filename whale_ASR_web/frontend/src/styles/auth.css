@@ -1,0 +1,55 @@
+/* ---------------------------------------------------------------- auth gate */
+.auth-gate {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 22px;
+  overflow-y: auto;
+  background:
+    radial-gradient(900px 520px at 15% 0%, #f2dfc4 0%, transparent 60%),
+    radial-gradient(820px 500px at 88% 10%, #f6e8d6 0%, transparent 58%),
+    linear-gradient(160deg, #fbf5eb 0%, #f2e7d6 100%);
+}
+.auth-gate[hidden] { display: none; }
+.auth-card {
+  width: min(460px, 100%);
+  margin: auto;
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 24px 70px var(--shadow-strong);
+}
+.auth-card h2 { margin: 6px 0 4px; font-size: 19px; }
+.auth-hint { color: var(--muted); font-size: 12.5px; margin: 0 0 16px; line-height: 1.6; white-space: pre-wrap; }
+.auth-card form { display: flex; flex-direction: column; gap: 12px; }
+.auth-policy { color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.auth-card button.primary { width: 100%; margin-top: 4px; }
+button.linklike {
+  background: transparent; border: none; padding: 2px 0;
+  color: var(--accent); font-size: 12px; font-weight: 500;
+  cursor: pointer; text-align: left; width: auto;
+}
+button.linklike:hover { text-decoration: underline; }
+.auth-extra {
+  margin-top: 12px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-3);
+  color: var(--muted); font-size: 12px; line-height: 1.7;
+}
+.auth-cmd { margin-top: 7px; }
+.auth-cmd code {
+  display: block;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  color: #7d4e2f;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  word-break: break-all;
+}
+.auth-tip { margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 640px) {
+  .auth-card { padding: 20px; }
+}

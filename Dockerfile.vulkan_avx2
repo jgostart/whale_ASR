@@ -1,0 +1,138 @@
+# WhaleASR 鲸听 — Debian 13 (trixie)，CPU 基线 + AVX2 + Vulkan（无 ffmpeg）
+#
+# 构建（项目根目录）：
+#   docker build -f Dockerfile.vulkan_avx2 -t whale_asr:vulkan-avx2 .
+#
+# 基础镜像默认用本地已有的国内镜像站标签，本地存在时不会访问 docker.io：
+#   docker.1ms.run/debian:13  (3cda3ca472ce，等同 debian:trixie / debiantr)
+# 需要换成本地其它标签时覆盖 BASE_IMAGE：
+#   docker build -f Dockerfile.vulkan_avx2 --build-arg BASE_IMAGE=debiantr -t whale_asr:vulkan-avx2 .
+#
+# Vulkan 用核显（Intel / AMD iGPU）时，运行时必须把 /dev/dri 交给容器：
+#   docker run -d --name whaleasr -p 12888:12888 \
+#     --device /dev/dri \
+#     --group-add $(stat -c '%g' /dev/dri/renderD128) \
+#     -v "$PWD/data:/data" -v "$PWD/funasr-gguf:/models:ro" \
+#     whale_asr:vulkan-avx2
+# 验证：docker exec whaleasr vulkaninfo --summary
+#   只有出现 Intel/AMD 等硬件设备才会被选用；只有 llvmpipe 属于软件模拟，自动回退 AVX2/CPU。
+#
+# 不预装 ffmpeg（许可证原因）。运行后可在「环境检测」页一键下载静态 ffmpeg
+# （免 root、免 pip，解压到 /data/bin，重建容器不丢）。
+# 下载地址可用 FFMPEG_DOWNLOAD_URL 覆盖（国内建议指向镜像直链）。
+
+ARG BASE_IMAGE=docker.1ms.run/debian:13
+
+# ---------------------------------------------------------------- fetch bins
+FROM ${BASE_IMAGE} AS assets
+
+ARG UPSTREAM_TAG=v1.4.29
+ARG GITHUB_BASE=https://github.com/modelscope/FunASR/releases/download
+ARG TARGETARCH
+
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+COPY engine/ /engine/
+
+RUN set -eux; \
+    mkdir -p /out/cpu /out/avx2 /out/vulkan /tmp/dl; \
+    if [ -f /engine/SHA256SUMS ]; then \
+      cp /engine/SHA256SUMS /tmp/dl/SHA256SUMS; \
+    else \
+      curl -fsSL -o /tmp/dl/SHA256SUMS "${GITHUB_BASE}/${UPSTREAM_TAG}/SHA256SUMS"; \
+    fi; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) \
+        assets="funasr-llamacpp-linux-x64.tar.gz funasr-llamacpp-linux-x64-avx2.tar.gz funasr-llamacpp-linux-x64-vulkan.tar.gz" ;; \
+      arm64) \
+        assets="funasr-llamacpp-linux-arm64.tar.gz" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    for asset in $assets; do \
+      if [ -f "/engine/${asset}" ]; then \
+        cp "/engine/${asset}" "/tmp/dl/${asset}"; \
+      else \
+        curl -fsSL -o "/tmp/dl/${asset}" "${GITHUB_BASE}/${UPSTREAM_TAG}/${asset}"; \
+      fi; \
+      (cd /tmp/dl && grep " ${asset}$" SHA256SUMS | sha256sum -c -); \
+    done; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) \
+        tar -xzf /tmp/dl/funasr-llamacpp-linux-x64.tar.gz -C /out/cpu; \
+        tar -xzf /tmp/dl/funasr-llamacpp-linux-x64-avx2.tar.gz -C /out/avx2; \
+        tar -xzf /tmp/dl/funasr-llamacpp-linux-x64-vulkan.tar.gz -C /out/vulkan ;; \
+      arm64) \
+        tar -xzf /tmp/dl/funasr-llamacpp-linux-arm64.tar.gz -C /out/cpu ;; \
+    esac; \
+    find /out -type f -name 'llama-funasr-*' -exec chmod 0755 {} +
+
+# ------------------------------------------------------------------- runtime
+FROM ${BASE_IMAGE} AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    BASE_DIR=/data \
+    SETTINGS_FILE=/data/settings.json \
+    WHALEASR_DB=/data/whaleasr.db \
+    MODEL_PATH=/models/sensevoice-small-q8.gguf \
+    VAD_PATH=/models/fsmn-vad.gguf \
+    PORT=12888 \
+    HOME=/home/asr
+
+# libgomp1：引擎运行库；libvulkan1 + mesa-vulkan-drivers：核显 Vulkan 驱动
+# （Intel ANV / AMD RADV，另带 lavapipe 软件设备）；vulkan-tools 提供 vulkaninfo 供环境检测。
+# 不装 ffmpeg。
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3 \
+        python3-venv \
+        tini \
+        gosu \
+        libgomp1 \
+        libvulkan1 \
+        mesa-vulkan-drivers \
+        vulkan-tools \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+RUN python3 -m venv /opt/venv
+COPY whale_ASR_web/requirements.txt /tmp/requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir \
+        -i https://mirrors.tencent.com/pypi/simple \
+        -r /tmp/requirements.txt
+
+# /opt/venv 归 asr 所有，网页里的 pip/uv 一键安装才有写权限。
+RUN useradd --create-home --shell /usr/sbin/nologin --uid 1000 asr \
+    && mkdir -p /data /models /app/bin \
+    && chown -R asr:asr /data /app /opt/venv
+
+WORKDIR /app
+COPY whale_ASR_web/ /app
+COPY --from=assets /out/cpu /app/bin/cpu
+COPY --from=assets /out/avx2 /app/bin/avx2
+COPY --from=assets /out/vulkan /app/bin/vulkan
+# root 安装助手：仅监听容器内 127.0.0.1，供网页 apt 安装按钮使用。
+# 构建前先在本地执行 run_dependence\build.bat。
+COPY run_dependence/bin/run_dependence-linux-amd64 /usr/local/bin/run_dependence
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/run_dependence /usr/local/bin/entrypoint.sh \
+    && chown -R asr:asr /app
+
+VOLUME ["/data", "/models"]
+EXPOSE 12888
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD /opt/venv/bin/python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','12888'), timeout=3)" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

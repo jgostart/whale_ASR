@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="app.title">鲸听 WhaleASR · 本地语音转写</title>
+<link rel="icon" type="image/png" href="favicon.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <script type="module" crossorigin src="/static/assets/index-CyQ64OZ8.js"></script>
+  <link rel="stylesheet" crossorigin href="/static/assets/index-fpA7aKyS.css">
+</head>
+<body>
+<div class="auth-gate" id="authGate" hidden>
+  <div class="auth-card">
+    <div class="auth-lang-row">
+      <select class="lang-select" id="authLangSelect" data-lang-select data-i18n-aria="app.langLabel" aria-label="界面语言">
+        <option value="zh" data-i18n="settings.lang.zh">中文（普通话）</option>
+        <option value="yue" data-i18n="settings.lang.yue">粤语</option>
+        <option value="en" data-i18n="settings.lang.en">英语</option>
+        <option value="ja" data-i18n="settings.lang.ja">日语</option>
+        <option value="ko" data-i18n="settings.lang.ko">韩语</option>
+      </select>
+    </div>
+    <div class="brand">
+      <picture class="logo">
+        <source srcset="whaleasr-512.webp" type="image/webp" />
+        <img src="whaleasr-512.png" alt="鲸听 WhaleASR 形象" width="78" height="78" data-i18n-aria="app.alt" />
+      </picture>
+      <div>
+        <h1>鲸听 WhaleASR</h1>
+        <div class="sub" id="authSub" data-i18n="auth.subtitleDefault">本地语音转写坞站</div>
+      </div>
+    </div>
+    <h2 id="authTitle" data-i18n="auth.titleLogin">登录</h2>
+    <p class="auth-hint" id="authHint"></p>
+    <form id="authForm" autocomplete="on">
+      <div class="field" id="authUserField">
+        <label for="authUsername" data-i18n="auth.username">用户名</label>
+        <input type="text" id="authUsername" name="username" value="admin" autocomplete="username" />
+      </div>
+      <div class="field" id="authCurrentField" hidden>
+        <label for="authCurrent" data-i18n="auth.currentPassword">当前密码</label>
+        <input type="password" id="authCurrent" name="current-password" autocomplete="current-password" />
+      </div>
+      <div class="field" id="authPasswordField">
+        <label for="authPassword" data-i18n="auth.password">密码</label>
+        <input type="password" id="authPassword" name="password" autocomplete="current-password" />
+      </div>
+      <div class="field" id="authConfirmField" hidden>
+        <label for="authConfirm" data-i18n="auth.confirmPassword">确认新密码</label>
+        <input type="password" id="authConfirm" name="confirm-password" autocomplete="new-password" />
+      </div>
+      <div class="auth-policy" id="authPolicy"></div>
+      <button class="primary" type="submit" id="authSubmit" data-i18n="auth.login">登录</button>
+      <button class="linklike" type="button" id="btnForgotPassword" data-i18n="auth.forgot">忘记密码？</button>
+    </form>
+    <div class="auth-extra" id="forgotBox" hidden>
+      <b data-i18n="auth.forgotTitle">忘记密码？</b> <span data-i18n="auth.forgotText">请在服务器上执行重置命令，然后用临时密码登录，系统会强制修改：</span>
+      <div class="auth-cmd"><code>python main.py --reset-password</code></div>
+      <div class="auth-cmd"><code>uv run main.py --reset-password</code></div>
+      <div class="auth-cmd"><code>docker exec -it whaleasr /opt/venv/bin/python main.py --reset-password</code></div>
+      <div class="auth-tip" data-i18n="auth.forgotTip">账户密码 TXT 只保存在你本地；服务端只保存密码哈希，无法找回原密码。</div>
+    </div>
+    <div class="notice err" id="authError" hidden></div>
+  </div>
+</div>
+
+<div class="wrap" id="appWrap" hidden>
+
+  <header>
+    <div class="brand">
+      <picture class="logo">
+        <source srcset="whaleasr-avatar.webp" type="image/webp" />
+        <img src="whaleasr-avatar.png" alt="鲸听 WhaleASR 形象" width="56" height="56" data-i18n-aria="app.alt" />
+      </picture>
+      <div>
+        <h1>鲸听 WhaleASR</h1>
+        <div class="sub" data-i18n="app.subtitle">本地语音转写坞站 · 音频/视频 → 文本 · SRT · 长音频自动切分 · 完全离线</div>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="pillFfmpeg">ffmpeg 检测中…</span>
+      <span class="pill" id="pillModel">模型检测中…</span>
+      <span class="pill" id="pillBackend">后端检测中…</span>
+      <span class="pill" id="pillQueue">队列 —</span>
+      <select class="lang-select" id="langSelect" data-lang-select data-i18n-aria="app.langLabel" aria-label="界面语言">
+        <option value="zh" data-i18n="settings.lang.zh">中文（普通话）</option>
+        <option value="yue" data-i18n="settings.lang.yue">粤语</option>
+        <option value="en" data-i18n="settings.lang.en">英语</option>
+        <option value="ja" data-i18n="settings.lang.ja">日语</option>
+        <option value="ko" data-i18n="settings.lang.ko">韩语</option>
+      </select>
+      <button class="ghost small" id="btnHeaderLogout" type="button" data-i18n="app.logout">退出登录</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="transcribe" class="active" data-i18n="app.tabs.transcribe">转写</button>
+    <button data-tab="env" data-i18n="app.tabs.env">环境检测</button>
+    <button data-tab="storage" data-i18n="app.tabs.storage">缓存管理</button>
+    <button data-tab="tokens" data-i18n="app.tabs.tokens">令牌管理</button>
+    <button data-tab="skill" data-i18n="app.tabs.skill">Skill 导出</button>
+    <button data-tab="settings" data-i18n="app.tabs.settings">设置</button>
+  </nav>
+
+  <!-- ============================================================ 转写 -->
+  <section class="tab active" id="tab-transcribe">
+    <div class="card upload-card">
+      <div class="notice warn" id="ffmpegBanner" hidden></div>
+      <div id="drop">
+        <span data-i18n-html="upload.dropMain">拖拽一个或多个音频 / 视频到此处，或 <strong>点击选择文件</strong><br /></span>
+        <span class="drop-sub">
+          <span data-i18n="upload.dropSubMulti">支持多选，自动加入任务队列逐个处理</span><br />
+          <span data-i18n="upload.dropSubLangs">支持语言：中文 / 粤语 / 英语 / 日语 / 韩语（自动识别，无需手动选择）</span><br />
+          <span data-i18n="upload.dropSubAudio">音频：wav / mp3 / flac 直接可用；m4a / aac / opus / ogg 需要 ffmpeg</span><br />
+          <span data-i18n="upload.dropSubVideo">视频：mp4 / mkv / mov / avi / webm，自动提取音轨</span>
+        </span>
+        <input type="file" id="fileInput" accept="audio/*,video/*,.m4a,.opus,.amr,.aac,.flac,.wma,.mkv,.mov,.avi,.webm,.ts,.mpg,.mpeg" multiple hidden />
+      </div>
+      <div id="fileInfo"></div>
+
+      <div class="row" id="outputRow" hidden>
+        <div class="field" style="max-width:320px">
+          <label for="outputMode" data-i18n="upload.videoMode">视频处理方式</label>
+          <select id="outputMode">
+            <option value="text" data-i18n="upload.modeText">提取音轨 + 转写文本</option>
+            <option value="audio" data-i18n="upload.modeAudio">仅提取音频（不转写）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="check" id="richTextLabel" data-i18n-title="upload.richTitle">
+          <input type="checkbox" id="richText" />
+          <span data-i18n="upload.richLabel">输出富文本情感（语种 / 情感 / 事件，仅当前任务有效）</span>
+        </label>
+      </div>
+
+      <div class="row upload-actions">
+        <button class="primary" id="btnUpload" disabled data-i18n="upload.start">开始处理</button>
+        <button class="ghost" id="btnReset" disabled data-i18n="upload.reset">重置</button>
+        <span class="spacer"></span>
+        <span class="mono" id="uploadHint"></span>
+      </div>
+    </div>
+
+    <div class="card progress-card" id="progressCard" hidden>
+      <div class="progress-head">
+        <h2><span data-i18n="progress.title">处理进度</span> <span class="hint" id="batchSummary"></span></h2>
+      </div>
+      <div class="notice warn" id="warnBox"></div>
+      <div class="notice err" id="errBox"></div>
+      <div class="row" id="errActions" hidden>
+        <button class="ghost small" id="btnGoEnv" data-i18n="upload.goEnv">去环境检测安装 ffmpeg</button>
+      </div>
+      <div id="batchBox" hidden>
+        <div class="expand-hint" style="margin-bottom:10px" data-i18n="progress.queueHint">文件会自动加入任务队列；默认并发为 1，即一个完成后处理下一个。</div>
+        <div class="table-wrap"><div id="batchList"></div></div>
+      </div>
+    </div>
+
+    <div class="card" id="historyCard">
+      <div class="hist-head">
+        <div class="hist-heading">
+          <h2><span data-i18n="history.title">转写记录</span> <span class="hint" id="historyCount"></span></h2>
+          <div class="help" data-i18n="history.help">由 SQLite 保存。点击记录展开原文；播放时自动跟随高亮，点击任意一句可跳转。</div>
+        </div>
+        <div class="hist-tools">
+          <input type="text" id="historySearch" class="mono" data-i18n-placeholder="history.search" placeholder="搜索文件名 / 状态" />
+          <button class="ghost small" id="btnHistoryRefresh" data-i18n="history.refresh">刷新</button>
+        </div>
+      </div>
+      <div class="hist-selectbar">
+        <label class="check"><input type="checkbox" id="historySelectAll" /> <span data-i18n="history.selectAll">全选</span></label>
+        <span class="hist-selected" id="historySelectedCount">已选 0 条</span>
+        <span class="spacer"></span>
+        <button class="ghost small" id="btnHistoryClear" disabled data-i18n="history.clear">取消选择</button>
+        <button class="danger small" id="btnHistoryDelete" disabled data-i18n="history.deleteSelected">删除所选</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 环境 -->
+  <section class="tab" id="tab-env">
+    <div class="notice warn" id="envWarnings"></div>
+
+    <div class="card">
+      <h2><span data-i18n="env.ffmpegTitle">ffmpeg</span> <span class="hint" data-i18n="env.ffmpegHint">格式转换 / 视频提取 / 时长探测 / 自动切分</span>
+        <span class="spacer"></span>
+        <span class="badge neutral" id="ffBadge" data-i18n="env.detecting">检测中</span>
+      </h2>
+      <div class="kv" id="ffKv"></div>
+      <div class="notice info" id="ffImpact"></div>
+
+      <div class="hr"></div>
+      <h2 style="font-size:13.5px" data-i18n="env.installTitle">未安装？一键安装</h2>
+      <div class="row">
+        <button class="primary" id="btnDownload" data-i18n="env.installDownload">下载静态版（免 root / 免 pip）</button>
+        <button class="ghost" id="btnApt" data-i18n="env.installApt">apt 安装（Debian / Ubuntu / fnOS）</button>
+        <button class="ghost" id="btnPip" data-i18n="env.installPip">pip 安装 imageio-ffmpeg</button>
+        <button class="ghost" id="btnReDetect" data-i18n="env.reDetect">重新检测</button>
+      </div>
+      <div class="hint" style="margin-top:8px" data-i18n-html="env.installHint">
+        静态版解压到数据目录 <span class="mono">bin/</span>，无需 root、不依赖系统 libav*，
+        重建容器也不丢；下载地址可用环境变量 <span class="mono">FFMPEG_DOWNLOAD_URL</span> 覆盖。
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="ffCustomPath" data-i18n="env.customPathLabel">或手动指定 ffmpeg 可执行文件路径（留空 = 自动检测）</label>
+        <div class="row" style="margin-top:0">
+          <input type="text" id="ffCustomPath" class="mono" data-i18n-placeholder="env.customPathPlaceholder" placeholder="/usr/bin/ffmpeg 或 C:\ffmpeg\bin\ffmpeg.exe" />
+          <button class="ghost" id="btnSetPath" data-i18n="env.savePath">保存并验证</button>
+        </div>
+      </div>
+      <pre class="log" id="installLog" hidden></pre>
+    </div>
+
+    <div class="card">
+      <h2><span data-i18n="env.accelTitle">加速后端</span> <span class="hint" data-i18n="env.accelHint">CUDA / Vulkan / CPU（AVX2）</span>
+        <span class="spacer"></span>
+        <span class="badge neutral" id="backendBadge" data-i18n="env.detecting">检测中</span>
+      </h2>
+      <div class="kv" id="backendKv"></div>
+      <div class="notice info" id="backendNotice"></div>
+      <div class="row end">
+        <button class="ghost small" id="btnResetBackend" data-i18n="env.resetBackend">重置后端冷却并重新检测</button>
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2 data-i18n="env.runtimeTitle">运行时文件</h2>
+        <div class="kv" id="runtimeKv"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="env.systemTitle">系统 / CPU</h2>
+        <div class="kv" id="sysKv"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="env.storageTitle">存储</h2>
+      <div class="kv" id="storageEnvKv"></div>
+      <div class="row end">
+        <button class="ghost small" id="btnRefreshEnv" data-i18n="env.refresh">刷新检测</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 缓存 -->
+  <section class="tab" id="tab-storage">
+    <div class="card">
+      <h2><span data-i18n="storage.usageTitle">缓存占用</span> <span class="hint" id="storageQuotaText"></span></h2>
+      <div class="bar"><i id="storageBar"></i></div>
+      <div class="meta" id="storageMeta"></div>
+
+      <div class="hr"></div>
+      <div class="grid three">
+        <div class="field">
+          <label for="maxStorage" data-i18n="storage.maxStorage">最大存储（MB，0 = 不限制）</label>
+          <input type="number" id="maxStorage" min="0" step="100" />
+        </div>
+        <div class="field">
+          <label for="maxAge" data-i18n="storage.maxAge">最大保留时长（小时，0 = 不限制）</label>
+          <input type="number" id="maxAge" min="0" step="1" />
+        </div>
+        <div class="field">
+          <label data-i18n="storage.strategy">超限删除策略</label>
+          <label class="check"><input type="checkbox" id="keepText" /> <span data-i18n="storage.keepText">仅删除音频 / 视频，保留 SRT / TXT / JSON</span></label>
+        </div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnSaveQuota" data-i18n="storage.save">保存策略</button>
+        <button class="ghost" id="btnStorageRefresh" data-i18n="storage.refresh">刷新列表</button>
+        <span class="spacer"></span>
+        <button class="ghost" id="btnCleanupDry" data-i18n="storage.dryRun">试运行清理</button>
+        <button class="danger" id="btnCleanupRun" data-i18n="storage.run">立即清理</button>
+      </div>
+      <div class="notice info" id="cleanupLog"></div>
+    </div>
+
+    <div class="card">
+      <h2><span data-i18n="storage.filesTitle">文件列表</span> <span class="hint" data-i18n="storage.filesHint">按日期目录分组，可多选删除</span></h2>
+      <div class="storage-toolbar">
+        <label class="check"><input type="checkbox" id="storageSelectAll" /> <span data-i18n="storage.selectAll">全选</span></label>
+        <span class="hint" id="storageSelectedCount">已选 0 个文件</span>
+        <span class="spacer"></span>
+        <button class="ghost small" id="btnStorageClearSel" disabled data-i18n="storage.clear">取消选择</button>
+        <button class="danger small" id="btnStorageDeleteSel" disabled data-i18n="storage.deleteSelected">删除所选</button>
+      </div>
+      <div id="storageTree"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 令牌 -->
+  <section class="tab" id="tab-tokens">
+    <div class="card">
+      <h2><span data-i18n="tokens.title">创建 API 令牌</span> <span class="hint" data-i18n="tokens.hint">保存在 SQLite，可吊销 / 删除</span></h2>
+      <p style="color:var(--muted);font-size:13px;margin-top:0" data-i18n="tokens.desc">
+        令牌用于 agent skill、Dify 和脚本调用，请妥善保管；令牌管理、设置、修改密码、
+        删除数据等敏感操作仍要求浏览器登录。出于安全考虑，令牌只在创建时完整显示一次，
+        之后仅显示掩码；需要再次使用时请新建令牌。
+      </p>
+      <div class="grid three">
+        <div class="field">
+          <label for="tokenName" data-i18n="tokens.name">名称</label>
+          <input type="text" id="tokenName" data-i18n-placeholder="tokens.namePlaceholder" placeholder="语音转文本skill" />
+        </div>
+        <div class="field">
+          <label for="tokenExpires" data-i18n="tokens.expires">有效期（天，0 = 永久）</label>
+          <input type="number" id="tokenExpires" min="0" step="1" value="0" />
+        </div>
+        <div class="field">
+          <label for="tokenNote" data-i18n="tokens.note">备注（可选）</label>
+          <input type="text" id="tokenNote" data-i18n-placeholder="tokens.notePlaceholder" placeholder="用途、负责人…" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnCreateToken" data-i18n="tokens.create">创建令牌</button>
+        <button class="ghost" id="btnRefreshTokens" data-i18n="tokens.refresh">刷新列表</button>
+      </div>
+      <div class="notice ok" id="newTokenBox" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2><span data-i18n="tokens.listTitle">令牌列表</span> <span class="hint" id="tokenCount"></span></h2>
+      <div id="tokenList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ skill -->
+  <section class="tab" id="tab-skill">
+    <div class="card">
+      <h2 data-i18n="skill.title">生成 / 下载 Agent Skill</h2>
+      <p style="color:var(--muted);font-size:13px;margin-top:0" data-i18n-html="skill.desc">
+        生成一个只依赖 Python 标准库的 skill，解压到 agent 的 skills 目录即可。
+        服务端会自动切分长音频，<b>agent 不需要再切分</b>。
+        <b>导出时必须选择一个有效令牌</b>，它会写入 skill 的 config.json。
+      </p>
+      <div class="grid two">
+        <div class="field">
+          <label for="skillBaseUrl" data-i18n="skill.baseUrl">服务地址（写入 skill 配置）</label>
+          <input type="text" id="skillBaseUrl" class="mono" />
+          <span class="help" data-i18n="skill.baseUrlHelp">
+            如果需要在公网使用语音转文本，可填入公网 IP（或域名），建议通过 HTTPS 反向代理访问；
+            仅在局域网/内网使用，请填入内网 IP。
+          </span>
+        </div>
+        <div class="field">
+          <label for="skillTokenSelect" data-i18n="skill.token">访问令牌（必选，可先搜索）</label>
+          <input type="text" id="skillTokenSearch" class="mono" data-i18n-placeholder="skill.tokenSearchPlaceholder" placeholder="输入名称 / 备注搜索…" autocomplete="off" />
+          <select id="skillTokenSelect">
+            <option value="" data-i18n="skill.tokenEmpty">请先在「令牌管理」创建令牌</option>
+          </select>
+          <input type="text" id="skillToken" class="mono" data-i18n-placeholder="skill.tokenPaste" placeholder="或直接粘贴令牌" autocomplete="off" />
+          <span class="help" data-i18n="skill.tokenHelp">
+            导出 Skill 必须使用有效令牌；令牌在「令牌管理」页创建。搜索只过滤名称，不会上传任何信息。
+          </span>
+        </div>
+        <div class="field">
+          <label for="skillTimeout" data-i18n="skill.timeout">默认等待超时（秒）</label>
+          <input type="number" id="skillTimeout" min="30" step="30" value="1800" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnSkillDownload" data-i18n="skill.download">生成并下载 ZIP</button>
+        <button class="ghost" id="btnSkillPreview" data-i18n="skill.preview">预览 SKILL.md</button>
+      </div>
+      <div class="notice info" data-i18n-html="skill.installNotice">
+        安装位置示例：Claude Code 放到 <span class="mono">~/.claude/skills/whaleasr-transcribe/</span>；
+        OpenCode 放到 <span class="mono">~/.config/opencode/skills/whaleasr-transcribe/</span>。
+      </div>
+      <pre class="srt" id="skillPreview" hidden></pre>
+    </div>
+  </section>
+
+  <!-- ============================================================ 设置 -->
+  <section class="tab" id="tab-settings">
+    <div class="card">
+      <h2 data-i18n="settings.languageTitle">界面语言</h2>
+      <div class="field" style="max-width:360px">
+        <label for="setLanguage" data-i18n="settings.language">语言</label>
+        <select id="setLanguage" data-lang-select>
+          <option value="zh" data-i18n="settings.lang.zh">中文（普通话）</option>
+          <option value="yue" data-i18n="settings.lang.yue">粤语</option>
+          <option value="en" data-i18n="settings.lang.en">英语</option>
+          <option value="ja" data-i18n="settings.lang.ja">日语</option>
+          <option value="ko" data-i18n="settings.lang.ko">韩语</option>
+        </select>
+        <span class="help" data-i18n="settings.languageHelp">首次访问会根据浏览器语言自动选择；切换后会保存到本机并同步到服务器设置。</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="settings.transcribeTitle">转写与切分</h2>
+      <div class="grid three">
+        <div class="field">
+          <label data-i18n="settings.autosplit">自动切分</label>
+          <label class="check"><input type="checkbox" id="setAutosplit" /> <span data-i18n="settings.autosplitCheck">超过阈值自动切分后逐段转写</span></label>
+        </div>
+        <div class="field">
+          <label for="setThreshold" data-i18n="settings.threshold">切分阈值（分钟）</label>
+          <input type="number" id="setThreshold" min="1" step="1" />
+        </div>
+        <div class="field">
+          <label for="setChunk" data-i18n="settings.chunk">每段长度（分钟）</label>
+          <input type="number" id="setChunk" min="1" step="1" />
+        </div>
+        <div class="field">
+          <label for="setTimeout" data-i18n="settings.timeout">单段推理超时（秒）</label>
+          <input type="number" id="setTimeout" min="30" step="30" />
+        </div>
+        <div class="field">
+          <label for="setBackend" data-i18n="settings.backend">推理后端</label>
+          <select id="setBackend">
+            <option value="auto" data-i18n="settings.backendAuto">自动（CUDA → Vulkan → AVX2 → CPU）</option>
+            <option value="cuda" data-i18n="settings.backendCuda">CUDA</option>
+            <option value="vulkan" data-i18n="settings.backendVulkan">Vulkan</option>
+            <option value="avx2" data-i18n="settings.backendAvx2">CPU AVX2（自动检测 CPU 支持）</option>
+            <option value="cpu" data-i18n="settings.backendCpu">CPU 通用版</option>
+          </select>
+          <span class="help" data-i18n="settings.backendHelp">AVX2 仅在 CPU 实测支持且二进制存在时启用；不可用会自动回退 CPU。</span>
+        </div>
+        <div class="field">
+          <label for="setConcurrency" data-i18n="settings.concurrency">并发 worker 数（重启生效）</label>
+          <input type="number" id="setConcurrency" min="1" max="32" step="1" />
+        </div>
+        <div class="field">
+          <label for="setMaxUpload" data-i18n="settings.maxUpload">最大上传（MB）</label>
+          <input type="number" id="setMaxUpload" min="1" step="100" />
+        </div>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="setKeepWav" /> <span data-i18n="settings.keepWav">保留转码产生的 wav（调试用）</span></label>
+        <label class="check"><input type="checkbox" id="setAllowInstall" /> <span data-i18n="settings.allowInstall">允许网页一键安装 ffmpeg</span></label>
+        <label class="check"><input type="checkbox" id="setRichText" /> <span data-i18n="settings.richDefault">默认输出富文本情感（语种 / 情感 / 事件）</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="settings.richTitle">富文本标签说明</h2>
+      <p class="rich-intro" data-i18n-html="settings.richIntro">
+        富文本模式会保留 SenseVoice 在每句话开头输出的 <span class="mono">&lt;|...|&gt;</span> 标签，
+        用来表示这句话的语种、情绪、音频事件和文本规范化方式。
+      </p>
+      <ul class="rich-list">
+        <li data-i18n-html="settings.richLang"></li>
+        <li data-i18n-html="settings.richEmotion"></li>
+        <li data-i18n-html="settings.richEvent"></li>
+        <li data-i18n-html="settings.richItn"></li>
+      </ul>
+      <div class="notice info rich-example">
+        <span data-i18n="settings.richExampleTitle">示例</span>
+        <code data-i18n="settings.richExample">&lt;|zh|&gt;&lt;|HAPPY|&gt;&lt;|Speech|&gt;&lt;|withitn|&gt;今天天气真好</code>
+      </div>
+      <p class="rich-note" data-i18n-html="settings.richStorage"></p>
+      <p class="rich-note" data-i18n-html="settings.richDownload"></p>
+      <div class="notice warn" data-i18n="settings.richNote"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="settings.pathsTitle">路径</h2>
+      <div class="grid two">
+        <div class="field">
+          <label for="setLlama" data-i18n="settings.llama">CPU 通用版 llama-funasr-sensevoice</label>
+          <input type="text" id="setLlama" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setLlamaAvx2" data-i18n="settings.llamaAvx2">CPU AVX2 版 llama-funasr-sensevoice（可选）</label>
+          <input type="text" id="setLlamaAvx2" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setLlamaCuda" data-i18n="settings.llamaCuda">CUDA 版 llama-funasr-sensevoice（可选）</label>
+          <input type="text" id="setLlamaCuda" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setLlamaVulkan" data-i18n="settings.llamaVulkan">Vulkan 版 llama-funasr-sensevoice（可选）</label>
+          <input type="text" id="setLlamaVulkan" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setModel" data-i18n="settings.model">SenseVoice GGUF 模型</label>
+          <input type="text" id="setModel" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setVad" data-i18n="settings.vad">FSMN-VAD 模型</label>
+          <input type="text" id="setVad" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setDataDir" data-i18n="settings.dataDir">缓存 / 输出目录</label>
+          <input type="text" id="setDataDir" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setDbPath" data-i18n="settings.dbPath">SQLite 数据库</label>
+          <input type="text" id="setDbPath" class="mono" />
+        </div>
+      </div>
+      <div class="notice info" style="margin-top:14px" data-i18n-html="settings.tokensNotice">
+        访问令牌已迁移到「令牌管理」页面，保存在 SQLite 中，可随时吊销或删除。
+        旧版 <span class="mono">ADMIN_TOKEN</span> 环境变量仍然兼容，并会自动出现在令牌列表里。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span data-i18n="settings.accountTitle">账户与安全</span> <span class="hint" id="accountName"></span></h2>
+      <div class="grid three">
+        <div class="field">
+          <label for="setCurrentPassword" data-i18n="settings.currentPassword">当前密码</label>
+          <input type="password" id="setCurrentPassword" autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="setNewPassword" data-i18n="settings.newPassword">新密码</label>
+          <input type="password" id="setNewPassword" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="setConfirmPassword" data-i18n="settings.confirmPassword">确认新密码</label>
+          <input type="password" id="setConfirmPassword" autocomplete="new-password" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnChangePassword" data-i18n="settings.changePassword">修改密码并下载凭据 TXT</button>
+        <label class="check"><input type="checkbox" id="setAuthEnabled" /> <span data-i18n="settings.authEnabled">启用账户密码登录（推荐）</span></label>
+        <span class="spacer"></span>
+        <button class="ghost" id="btnLogout" data-i18n="app.logout">退出登录</button>
+      </div>
+      <div class="notice warn" data-i18n="settings.accountNotice">
+        首次登录必须修改为强密码（至少 12 位，包含大小写、数字、符号中的 3 类）。
+        修改成功后浏览器会自动下载一份记录账户和密码的 TXT，请离线保存。
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="btnSaveSettings" data-i18n="settings.save">保存设置</button>
+      <span class="spacer"></span>
+      <span class="mono" id="settingsFile"></span>
+    </div>
+  </section>
+
+</div>
+
+<dialog class="modal" id="deleteDialog">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 data-i18n="history.deleteTitle">删除转写记录</h2>
+      <button class="icon-btn" type="button" id="btnDeleteClose" data-i18n-title="common.close" data-i18n-aria="common.close" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="modal-desc" id="deleteSummary"></p>
+    <div class="modal-options">
+      <label class="modal-option">
+        <input type="checkbox" id="delTranscript" />
+        <span>
+          <b data-i18n="history.deleteOptionTranscript">转录文本</b>
+          <small id="delTranscriptCount">SRT / TXT / JSON</small>
+        </span>
+      </label>
+      <label class="modal-option">
+        <input type="checkbox" id="delSource" />
+        <span>
+          <b data-i18n="history.deleteOptionSource">源文件</b>
+          <small id="delSourceCount">原始上传的音频 / 视频</small>
+        </span>
+      </label>
+      <label class="modal-option">
+        <input type="checkbox" id="delAudio" />
+        <span>
+          <b data-i18n="history.deleteOptionAudio">转录的音频</b>
+          <small id="delAudioCount">从视频提取的音轨</small>
+        </span>
+      </label>
+    </div>
+    <div class="notice info" id="deleteHint">
+      记录本身会从列表删除；未勾选的文件会继续保留在缓存目录。
+    </div>
+    <div class="row end modal-actions">
+      <button class="ghost" type="button" id="btnDeleteCancel" data-i18n="common.cancel">取消</button>
+      <button class="danger" type="button" id="btnDeleteConfirm">仅删除记录</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+</body>
+</html>

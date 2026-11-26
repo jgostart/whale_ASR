@@ -1,0 +1,122 @@
+# WhaleASR 鲸听 — Vulkan 版镜像（Debian 13 trixie，不含 ffmpeg）
+#
+# 定位：只带 Linux Vulkan 引擎（Intel / AMD 核显、NVIDIA 独显均可）。
+#   * 构建时显式只 COPY engine 目录里的 Linux 压缩包；
+#     engine/funasr-llamacpp-windows-* / *.zip / *.exe 不会进入镜像
+#     （也不需要先把它们从上下文里排除）。
+#   * 默认额外带一个通用 CPU 版做回退：容器里看不到硬件 Vulkan 设备时
+#     仍可正常转写。只想要纯 Vulkan 精简镜像时：
+#       docker build -f Dockerfile.vulkan --build-arg WITH_CPU_FALLBACK=0 -t whaleasr:vulkan .
+#   * 不预装 avx2 / cuda 引擎；需要更高 CPU 性能请用 Dockerfile.avx2，
+#     需要 CUDA 请用 docker/Dockerfile.cuda。
+#
+# 构建（在项目根目录；engine/ 下需要有 Linux 的 tar.gz 与 SHA256SUMS）：
+#   docker build -f Dockerfile.vulkan -t whaleasr:vulkan .
+#
+# 运行（Intel / AMD 核显必须把渲染设备交给容器）：
+#   docker run -d --name whaleasr -p 12888:12888 \
+#     --device /dev/dri \
+#     --group-add $(stat -c '%g' /dev/dri/renderD128 2>/dev/null || stat -c '%g' /dev/dri/card0) \
+#     -v "$PWD/data:/data" -v "$PWD/funasr-gguf:/models:ro" \
+#     whaleasr:vulkan
+#   NVIDIA 独显则改用 nvidia-container-toolkit：加 --gpus all（无需 /dev/dri）。
+#
+# 验证 Vulkan 是否真的可用（只看得到 llvmpipe/lavapipe 属于软件模拟，
+# 程序会自动回退 CPU/AVX2，不会拿软件设备跑推理）：
+#   docker exec whaleasr vulkaninfo --summary
+#
+# 基础镜像默认走国内镜像站，本地已存在时不会联网拉取；换标签用 --build-arg BASE_IMAGE=...
+ARG BASE_IMAGE=docker.1ms.run/debian:13
+
+# ------------------------------------------------------------- engine (Linux)
+FROM ${BASE_IMAGE} AS engine
+
+# 1 = 额外带上通用 CPU 版作为回退；0 = 只保留 Vulkan 版
+ARG WITH_CPU_FALLBACK=1
+
+# 只拷 Linux 资产：Vulkan 包必选，CPU 包可选（校验通过后才解包）。
+COPY engine/SHA256SUMS \
+     engine/funasr-llamacpp-linux-x64-vulkan.tar.gz \
+     engine/funasr-llamacpp-linux-x64.tar.gz \
+     /tmp/dl/
+
+RUN set -eux; \
+    cd /tmp/dl; \
+    grep " funasr-llamacpp-linux-x64-vulkan.tar.gz$" SHA256SUMS | sha256sum -c -; \
+    mkdir -p /out/vulkan; \
+    tar -xzf funasr-llamacpp-linux-x64-vulkan.tar.gz -C /out/vulkan; \
+    if [ "${WITH_CPU_FALLBACK}" = "1" ]; then \
+      grep " funasr-llamacpp-linux-x64.tar.gz$" SHA256SUMS | sha256sum -c -; \
+      mkdir -p /out/cpu; \
+      tar -xzf funasr-llamacpp-linux-x64.tar.gz -C /out/cpu; \
+    fi; \
+    find /out -type f -name 'llama-funasr-*' -exec chmod 0755 {} +
+
+# ------------------------------------------------------------------- runtime
+FROM ${BASE_IMAGE} AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    BASE_DIR=/data \
+    SETTINGS_FILE=/data/settings.json \
+    WHALEASR_DB=/data/whaleasr.db \
+    MODEL_PATH=/models/sensevoice-small-q8.gguf \
+    VAD_PATH=/models/fsmn-vad.gguf \
+    PORT=12888 \
+    HOME=/home/asr \
+    PATH=/opt/venv/bin:/usr/local/bin:$PATH
+
+# libgomp1：引擎运行库。
+# libvulkan1 + mesa-vulkan-drivers：Vulkan loader 与 Intel ANV / AMD RADV 驱动
+# （包内也带 lavapipe 软件设备，仅用于 --summary 之外的自检，不用于推理）。
+# vulkan-tools：提供 vulkaninfo，供网页「环境检测」识别硬件设备。
+# 不装 ffmpeg（许可证原因）：wav/mp3/flac 原生可用，其它格式见 DEPLOY.md。
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3 \
+        python3-venv \
+        tini \
+        gosu \
+        libgomp1 \
+        libvulkan1 \
+        mesa-vulkan-drivers \
+        vulkan-tools \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+RUN python3 -m venv /opt/venv
+COPY whale_ASR_web/requirements.txt /tmp/requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir \
+        -i https://mirrors.tencent.com/pypi/simple \
+        -r /tmp/requirements.txt
+
+# /opt/venv 归 asr 所有：网页里 pip/uv 一键安装（如静态 ffmpeg）才有写权限。
+RUN useradd --create-home --shell /usr/sbin/nologin --uid 1000 asr \
+    && mkdir -p /data /models /app/bin \
+    && chown -R asr:asr /data /app /opt/venv
+
+WORKDIR /app
+
+# 只把 Linux 引擎产物带进最终镜像（不含 tar.gz，也不含 windows 目录）。
+COPY --from=engine /out/ /app/bin/
+COPY whale_ASR_web/ /app
+
+# root 安装助手：仅监听容器内 127.0.0.1，供网页 apt 安装按钮使用。
+# 构建前先在本地执行 run_dependence\build.bat（产出 linux-amd64 可执行文件）。
+COPY run_dependence/bin/run_dependence-linux-amd64 /usr/local/bin/run_dependence
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/run_dependence /usr/local/bin/entrypoint.sh \
+    && chown -R asr:asr /app
+
+VOLUME ["/data", "/models"]
+EXPOSE 12888
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD /opt/venv/bin/python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','12888'), timeout=3)" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: WhaleASR 鲸听
+  description: Local speech-to-text service (FunASR SenseVoice on llama.cpp/GGUF).
+  version: 1.0.0
+servers:
+  - url: http://NAS-IP:12888
+    description: 换成你的 WhaleASR 地址
+paths:
+  /v1/audio/transcriptions:
+    post:
+      operationId: transcribeAudio
+      summary: Transcribe an audio or video file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 音频或视频文件
+                model:
+                  type: string
+                  default: whisper-1
+                language:
+                  type: string
+                  default: ""
+                response_format:
+                  type: string
+                  enum: [json, text, srt, verbose_json]
+                  default: json
+      responses:
+        "200":
+          description: Transcription result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+      security:
+        - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

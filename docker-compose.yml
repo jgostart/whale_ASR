@@ -1,0 +1,59 @@
+services:
+  whaleasr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BASE_IMAGE: "${BASE_IMAGE:-docker.1ms.run/debian:13}"
+    image: whaleasr:latest
+    container_name: whaleasr
+    ports:
+      - "${HOST_PORT:-12888}:${PORT:-12888}"
+    volumes:
+      - ./data:/data
+      - ./funasr-gguf:/models:ro
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      PORT: "${PORT:-12888}"
+      # 推理后端留空时由网页「设置」决定（写入 /data/settings.json）。
+      # 如需强制固定后端，可显式设置 ASR_BACKEND，它会覆盖网页设置。
+      # ASR_BACKEND: "avx2"
+      # 镜像不含 ffmpeg：用「环境检测 → 下载静态版」落到 /data/bin（持久、免 root）。
+      # 国内下载慢时可指向镜像直链：
+      # FFMPEG_DOWNLOAD_URL: "https://example.com/ffmpeg-master-latest-linux64-gpl.tar.xz"
+      # 也可以自己放静态 ffmpeg 到 ./data/bin/ 后指定：
+      # FFMPEG_BIN: "/data/bin/ffmpeg"
+    restart: unless-stopped
+    # Vulkan on Intel / AMD iGPU (uncomment and adjust group ids):
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # group_add:
+    #   - video
+    #   - render
+
+  # Optional CUDA image. Build is slow (compiles llama.cpp + ggml CUDA).
+  #   docker compose --profile cuda up -d --build
+  whaleasr-cuda:
+    profiles: ["cuda"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.cuda
+      args:
+        CUDA_ARCHITECTURES: "${CUDA_ARCHITECTURES:-86}"
+    image: whaleasr:cuda
+    container_name: whaleasr-cuda
+    ports:
+      - "${HOST_PORT:-12888}:${PORT:-12888}"
+    volumes:
+      - ./data:/data
+      - ./funasr-gguf:/models:ro
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      PORT: "${PORT:-12888}"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    # Compose v2.30+. On older releases use deploy.resources.reservations.devices.
+    gpus: all
+    restart: unless-stopped

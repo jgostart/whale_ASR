@@ -1,0 +1,101 @@
+# WhaleASR 鲸听 — 部署镜像（uv 管理 Python 环境，不含 ffmpeg）
+#
+# 基础镜像来自 1ms 国内镜像站，与服务器上已有的
+#   docker.1ms.run/debian:13 (3cda3ca472ce)
+# 完全一致，构建时不会重复拉取。
+# 需要换成本地其它标签时覆盖 BASE_IMAGE 即可，例如：
+#   docker build -f Dockerfile.deploy --build-arg BASE_IMAGE=debiantr -t whaleasr:uv .
+#
+# 构建：
+#   docker build -f Dockerfile.deploy -t whaleasr:uv .
+#
+# 运行：
+#   docker run -d --name whaleasr -p 12888:12888 \
+#     -v "$PWD/data:/data" -v "$PWD/funasr-gguf:/models:ro" whaleasr:uv
+#
+# 说明：本镜像包含 后端(Python) + 引擎(CPU/AVX2) + 前端(static) +
+#       root 安装助手(run_dependence，仅监听容器内 127.0.0.1)。
+#       ffmpeg 因许可证原因不预装，wav/mp3/flac 原生可用；
+#       m4a/aac/opus/ogg/wma/amr 与视频需使用者自行安装（见 DEPLOY.md）。
+#       网页「apt 安装」由 Python 后端转发给该 root 助手执行固定命令
+#       `apt install ffmpeg -y`，浏览器无法直接访问该助手。
+#       CUDA 暂不适配 Docker，默认只构建 CPU / AVX2。
+
+ARG BASE_IMAGE=docker.1ms.run/debian:13
+
+FROM ${BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_DEFAULT_INDEX=https://mirrors.tencent.com/pypi/simple \
+    BASE_DIR=/data \
+    SETTINGS_FILE=/data/settings.json \
+    WHALEASR_DB=/data/whaleasr.db \
+    MODEL_PATH=/models/sensevoice-small-q8.gguf \
+    VAD_PATH=/models/fsmn-vad.gguf \
+    PORT=12888 \
+    PATH=/opt/venv/bin:/usr/local/bin:$PATH
+
+# 系统依赖：apt 走阿里云镜像；不装 ffmpeg（许可证原因，wav/mp3/flac 原生可用，
+# 其它格式由使用方自行安装，见 DEPLOY.md）。
+# libgomp1 是 llama.cpp 引擎运行所需，tini/gosu 用于 PUID/PGID 与信号转发。
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        python3 \
+        python3-pip \
+        libgomp1 \
+        tini \
+        gosu \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+# uv 从 PyPI 国内镜像安装（避免访问 GitHub）。
+RUN python3 -m pip install --no-cache-dir --break-system-packages \
+        -i https://mirrors.tencent.com/pypi/simple "uv==0.13.10" \
+    && uv --version
+
+WORKDIR /app
+
+# 先用 uv.lock 装依赖，代码变更不会击穿这一层缓存。
+COPY whale_ASR_web/pyproject.toml whale_ASR_web/uv.lock whale_ASR_web/README.md /app/
+# uv.lock 里记录的是 files.pythonhosted.org 的绝对地址（国内很慢），
+# 指向腾讯 PyPI 镜像后仍按锁文件里的 sha256 校验。
+RUN sed -i 's|https://files.pythonhosted.org/packages/|https://mirrors.tencent.com/pypi/packages/|g' /app/uv.lock \
+    && UV_HTTP_TIMEOUT=120 uv sync --frozen --no-dev --compile-bytecode --python /usr/bin/python3
+
+# 后端 + 前端（static/ 已是构建好的产物）
+COPY whale_ASR_web/ /app/
+
+# 引擎：上游 FunASR llama.cpp 二进制（CPU 通用版 + AVX2 版）
+COPY engine/funasr-llamacpp-linux-x64.tar.gz /tmp/engine-cpu.tar.gz
+COPY engine/funasr-llamacpp-linux-x64-avx2.tar.gz /tmp/engine-avx2.tar.gz
+RUN mkdir -p /app/bin/cpu /app/bin/avx2 \
+    && tar -xzf /tmp/engine-cpu.tar.gz -C /app/bin/cpu \
+    && tar -xzf /tmp/engine-avx2.tar.gz -C /app/bin/avx2 \
+    && find /app/bin -type f -name 'llama-funasr-*' -exec chmod 0755 {} + \
+    && rm -f /tmp/engine-*.tar.gz
+
+RUN useradd --create-home --shell /usr/sbin/nologin --uid 1000 asr \
+    && mkdir -p /data /models \
+    && chown -R asr:asr /data /app /opt/venv
+
+# root 安装助手：在 Windows/本机用 run_dependence/build.bat 交叉编译后一起构建。
+# 只监听 127.0.0.1，令牌由 entrypoint 在启动时随机生成。
+COPY run_dependence/bin/run_dependence-linux-amd64 /usr/local/bin/run_dependence
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/run_dependence /usr/local/bin/entrypoint.sh
+
+VOLUME ["/data", "/models"]
+EXPOSE 12888
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD /opt/venv/bin/python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','12888'), timeout=3)" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

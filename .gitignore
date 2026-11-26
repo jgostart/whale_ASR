@@ -1,0 +1,56 @@
+# Python
+.venv/
+whale_ASR_web/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Frontend toolchain (built assets in whale_ASR_web/static are kept)
+whale_ASR_web/frontend/node_modules/
+whale_ASR_web/frontend/dist/
+
+# Local dev env (keep .env.dev.example committed)
+.env.dev
+.env.local
+.env.*.local
+
+# Runtime data
+data/
+whale_ASR_web/storage/
+whale_ASR_web/.work/
+whale_ASR_web/settings.json
+whale_ASR_web/settings.json.tmp
+whale_ASR_web/*.db
+whale_ASR_web/*.db-wal
+whale_ASR_web/*.db-shm
+whale_ASR_web/tool/
+
+# Models (mount or download separately)
+funasr-gguf/*.gguf
+funasr-gguf/.cache/
+
+# Engine binaries (keep engine/SHA256SUMS)
+engine/funasr-llamacpp-windows-*/
+engine/*.zip
+engine/*.exe
+engine/*.tar.gz
+
+# Local Windows test builds (the Linux helper is shipped for Docker)
+run_dependence/bin/*.exe
+
+# Media
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.srt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.claude/
+
+# Local scratch notes (may contain machine paths / personal info)
+whale_ASR_web/开源.txt
+whale_ASR_web/新建文本文档.txt

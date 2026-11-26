@@ -1,0 +1,19 @@
+[project]
+name = "whaleasr"
+version = "0.1.0"
+description = "WhaleASR 鲸听 — local ASR web UI, agent skill and Dify endpoint"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.142.4",
+    "python-multipart>=0.0.32",
+    "uvicorn>=0.54.0",
+]
+
+[project.optional-dependencies]
+# 可选的 pip 版 ffmpeg（wheel 自带二进制，支持 Windows/Linux/macOS）
+ffmpeg = ["imageio-ffmpeg>=0.6"]
+
+[tool.uv]
+# This is an application, not an installable library.
+package = false

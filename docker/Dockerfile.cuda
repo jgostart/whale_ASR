@@ -1,0 +1,136 @@
+# syntax=docker/dockerfile:1.7
+#
+# Optional CUDA image for WhaleASR.  The default Dockerfile is Debian 13 and
+# ships CPU/AVX2 + Vulkan.  Upstream FunASR does not publish a Linux CUDA
+# binary, so this file builds the SenseVoice target from source.
+#
+# NVIDIA's CUDA images are Ubuntu-based; Debian 13's nvidia-cuda-toolkit is
+# CUDA 12.4 and does not cover newer architectures (e.g. Blackwell / sm_120).
+#
+# Build from the project root:
+#   docker build -f docker/Dockerfile.cuda \
+#     --build-arg CUDA_ARCHITECTURES="86" \
+#     -t whaleasr:cuda .
+#
+# Run:
+#   docker run -d --gpus all -p 12888:12888 \
+#     -v "$PWD/data:/data" -v "$PWD/funasr-gguf:/models:ro" \
+#     whaleasr:cuda
+
+ARG CUDA_VERSION=12.9.1
+
+# ------------------------------------------------------------ fetch CPU bins
+FROM debian:13-slim AS assets
+
+ARG UPSTREAM_TAG=v1.4.29
+ARG GITHUB_BASE=https://github.com/modelscope/FunASR/releases/download
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY engine/ /engine/
+
+RUN set -eux; \
+    mkdir -p /out/cpu /out/avx2 /out/vulkan /tmp/dl; \
+    if [ -f /engine/SHA256SUMS ]; then \
+      cp /engine/SHA256SUMS /tmp/dl/SHA256SUMS; \
+    else \
+      curl -fsSL -o /tmp/dl/SHA256SUMS "${GITHUB_BASE}/${UPSTREAM_TAG}/SHA256SUMS"; \
+    fi; \
+    for asset in \
+        funasr-llamacpp-linux-x64.tar.gz \
+        funasr-llamacpp-linux-x64-avx2.tar.gz \
+        funasr-llamacpp-linux-x64-vulkan.tar.gz; do \
+      if [ -f "/engine/${asset}" ]; then \
+        cp "/engine/${asset}" "/tmp/dl/${asset}"; \
+      else \
+        curl -fsSL -o "/tmp/dl/${asset}" "${GITHUB_BASE}/${UPSTREAM_TAG}/${asset}"; \
+      fi; \
+      (cd /tmp/dl && grep " ${asset}$" SHA256SUMS | sha256sum -c -); \
+    done; \
+    tar -xzf /tmp/dl/funasr-llamacpp-linux-x64.tar.gz -C /out/cpu; \
+    tar -xzf /tmp/dl/funasr-llamacpp-linux-x64-avx2.tar.gz -C /out/avx2; \
+    tar -xzf /tmp/dl/funasr-llamacpp-linux-x64-vulkan.tar.gz -C /out/vulkan; \
+    find /out -type f -name 'llama-funasr-*' -exec chmod 0755 {} +
+
+# --------------------------------------------------------------- CUDA builder
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04 AS cuda-builder
+
+ARG UPSTREAM_TAG=v1.4.29
+ARG CUDA_ARCHITECTURES=86
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates git cmake build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch "${UPSTREAM_TAG}" \
+        https://github.com/modelscope/FunASR.git /src
+
+RUN cmake -S /src/runtime/llama.cpp -B /build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DGGML_NATIVE=OFF \
+        -DGGML_CUDA=ON \
+        -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHITECTURES}" \
+    && cmake --build /build -j"$(nproc)" --target llama-funasr-sensevoice
+
+# ------------------------------------------------------------------- runtime
+FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu24.04 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    BASE_DIR=/data \
+    SETTINGS_FILE=/data/settings.json \
+    WHALEASR_DB=/data/whaleasr.db \
+    MODEL_PATH=/models/sensevoice-small-q8.gguf \
+    VAD_PATH=/models/fsmn-vad.gguf \
+    PORT=12888 \
+    HOME=/home/asr \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3 \
+        python3-venv \
+        tini \
+        gosu \
+        libgomp1 \
+        libvulkan1 \
+        mesa-vulkan-drivers \
+        vulkan-tools \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+RUN python3 -m venv /opt/venv
+COPY whale_ASR_web/requirements.txt /tmp/requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+
+RUN useradd --create-home --shell /usr/sbin/nologin --uid 1000 asr \
+    && mkdir -p /data /models /app/bin/cuda \
+    && chown -R asr:asr /data /app
+
+WORKDIR /app
+COPY whale_ASR_web/ /app
+COPY --from=assets /out/cpu /app/bin/cpu
+COPY --from=assets /out/avx2 /app/bin/avx2
+COPY --from=assets /out/vulkan /app/bin/vulkan
+COPY --from=cuda-builder /build/bin/llama-funasr-sensevoice /app/bin/cuda/llama-funasr-sensevoice
+# root 安装助手：仅监听容器内 127.0.0.1，供网页 apt 安装按钮使用。
+# 构建前先在本地执行 run_dependence\build.bat。
+COPY run_dependence/bin/run_dependence-linux-amd64 /usr/local/bin/run_dependence
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/run_dependence /usr/local/bin/entrypoint.sh /app/bin/cuda/llama-funasr-sensevoice \
+    && chown -R asr:asr /app
+
+VOLUME ["/data", "/models"]
+EXPOSE 12888
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD /opt/venv/bin/python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','12888'), timeout=3)" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

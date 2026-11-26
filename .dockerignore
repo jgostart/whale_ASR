@@ -1,0 +1,45 @@
+.git/
+.gitignore
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.claude/
+
+# Frontend toolchain (static/ build output is shipped)
+whale_ASR_web/frontend/node_modules/
+
+# Local dev env must not be baked into the image
+.env.dev
+.env.local
+.env.*.local
+
+# Documentation artwork (the runtime image uses whale_ASR_web/static/)
+docs/
+whaleASR.png
+
+# Runtime data and large local artifacts
+data/
+funasr-gguf/
+whale_ASR_web/.venv/
+whale_ASR_web/storage/
+whale_ASR_web/tool/
+whale_ASR_web/settings.json
+whale_ASR_web/settings.json.tmp
+whale_ASR_web/*.db
+whale_ASR_web/*.db-wal
+whale_ASR_web/*.db-shm
+whale_ASR_web/.work/
+*.gguf
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.srt
+audio.srt
+
+# Windows binaries and archives are not used by the Linux image
+engine/funasr-llamacpp-windows-*/
+engine/*.zip
+engine/*.exe
+run_dependence/bin/*.exe

@@ -1,0 +1,151 @@
+# WhaleASR 服务器部署说明（uv + Debian 13）
+
+> 当前状态：已部署在 `/opt/whale_ASR` 并运行，访问 `http://124.223.200.162:12888`。
+> 腾讯云安全组与 ufw 均已放行 TCP 12888，数据卷 `/opt/whale_ASR/data` 已持久化。
+
+## 部署位置
+
+| 项目 | 值 |
+| --- | --- |
+| 服务器 | `124.223.200.162`（Ubuntu，Docker 29.9） |
+| 部署目录 | `/opt/whale_ASR` |
+| 基础镜像 | `docker.1ms.run/debian:13`（`3cda3ca472ce`） |
+| 应用镜像 | `whaleasr:uv` |
+| 容器名 | `whaleasr` |
+| 容器端口 | `12888` → 宿主机 `12888` |
+| root 安装助手 | `run_dependence`，仅监听容器内 `127.0.0.1:12890`，由 entrypoint 以 root 启动 |
+| 数据目录 | `/opt/whale_ASR/data` → `/data` |
+| 模型目录 | `/opt/whale_ASR/funasr-gguf` → `/models`（只读） |
+| Python | Debian 13 自带 CPython 3.13.5 |
+| 环境管理 | `uv 0.13.10`，虚拟环境 `/opt/venv` |
+
+镜像里只包含：
+
+- **Python 后端**：FastAPI + uvicorn（由 `uv sync --frozen` 按 `uv.lock` 安装）
+- **引擎**：FunASR llama.cpp 的 CPU 通用版 + AVX2 版（`/app/bin/cpu`、`/app/bin/avx2`）
+- **前端**：`whale_ASR_web/static/` 已构建产物
+
+**未预装 ffmpeg**（许可证原因，不随镜像分发）。`wav / mp3 / flac` 原生可用；
+`m4a / aac / opus / ogg / wma / amr` 和视频（mp4/mkv/mov…）需要使用者自行安装
+ffmpeg，安装方式见下文「自行安装 ffmpeg」。
+
+## 常用命令
+
+```bash
+cd /opt/whale_ASR
+
+# 状态 / 日志
+docker compose -f docker-compose.deploy.yml ps
+docker logs -f whaleasr
+
+# 停止 / 启动 / 重启
+docker compose -f docker-compose.deploy.yml down
+docker compose -f docker-compose.deploy.yml up -d
+docker compose -f docker-compose.deploy.yml restart
+
+# 重新构建（改了代码后）
+# 注意：镜像会 COPY run_dependence/bin/run_dependence-linux-amd64，
+# 本地改了 Go 助手后先执行 run_dependence\build.bat 再 build。
+docker compose -f docker-compose.deploy.yml build
+docker compose -f docker-compose.deploy.yml up -d
+```
+
+容器内环境检查：
+
+```bash
+docker exec whaleasr uv --version
+docker exec whaleasr /opt/venv/bin/python -c "import fastapi,uvicorn;print(fastapi.__version__,uvicorn.__version__)"
+docker exec whaleasr ls -l /app/bin/cpu /app/bin/avx2 /models
+```
+
+## 环境变量（Dockerfile.deploy）
+
+| 变量 | 值 |
+| --- | --- |
+| `UV_PROJECT_ENVIRONMENT` | `/opt/venv` |
+| `UV_DEFAULT_INDEX` | `https://mirrors.tencent.com/pypi/simple` |
+| `UV_PYTHON_DOWNLOADS` | `never`（直接用系统 Python 3.13） |
+| `BASE_DIR` / `SETTINGS_FILE` / `WHALEASR_DB` | `/data` 下 |
+| `MODEL_PATH` | `/models/sensevoice-small-q8.gguf` |
+| `VAD_PATH` | `/models/fsmn-vad.gguf` |
+| `PORT` | `12888`（容器内监听端口） |
+| `HOST_PORT` | `12888`（compose 宿主机映射端口） |
+| `WHALEASR_HOST` | `0.0.0.0`（容器内一般不用改） |
+
+> 本地开发端口等参数统一放在仓库根目录 `.env.dev`（模板 `.env.dev.example`）。
+> 用 Docker 部署时可用 `docker compose --env-file .env.dev up -d` 一并加载。
+>
+> 推理后端默认 `auto`；在网页「设置 → 推理后端」选择后会写入
+> `/data/settings.json` 并在刷新后保持。若在 compose/环境变量里显式设置
+> `ASR_BACKEND`，它会覆盖网页设置（适合强制固定后端）。
+>
+> `uv.lock` 里记录的是 `files.pythonhosted.org` 的绝对地址，构建时会临时替换成
+> 腾讯 PyPI 镜像地址，仍按锁文件里的 sha256 校验；仓库里的 `uv.lock` 不会被改动。
+
+## 访问
+
+浏览器打开 `http://124.223.200.162:12888`。管理员账户已初始化，
+`/health` 在初始化后返回 401（需登录或携带令牌），属正常现象。
+
+SSH 隧道备用方式：
+
+```bash
+ssh -i <私钥> -L 12888:127.0.0.1:12888 root@124.223.200.162
+# 然后访问 http://127.0.0.1:12888
+```
+
+服务器命令行重置/设置密码：
+
+```bash
+docker exec -it whaleasr /opt/venv/bin/python main.py --reset-password
+```
+
+## 自行安装 ffmpeg
+
+镜像里不预装 ffmpeg（GPL/LGPL 许可证原因，避免随镜像分发）。三种装法：
+
+**1. 临时装进运行中的容器**（容器重建后丢失，适合先验证功能）
+
+```bash
+docker exec -u root whaleasr apt-get update
+docker exec -u root whaleasr apt-get install -y --no-install-recommends ffmpeg
+docker exec whaleasr ffmpeg -version
+```
+
+**2. 页面一键装**
+
+- **apt 安装**：「环境检测 → apt 安装」由 Python 后端转发给容器内的 root 助手
+  `run_dependence`。助手只监听 `127.0.0.1:12890`，执行固定命令
+  `apt install ffmpeg -y`（安装前会先 `apt-get update`），浏览器无法直接访问；
+  令牌由 entrypoint 每次启动随机生成。该方式装进容器，重建容器后需重装。
+- **下载静态版（推荐，免 root / 免 pip）**：会把静态 ffmpeg 下到数据目录
+  `/data/bin/` 并自动写入设置；重启/重建容器都保留，不需要 root，也不拉系统
+  libav* 依赖。国内访问 GitHub 慢时，可先设置 `FFMPEG_DOWNLOAD_URL` 指向镜像直链。
+
+也可以选 pip 方式（`imageio-ffmpeg`，装进 `/opt/venv`）；镜像里 `/opt/venv`
+已归 `asr` 用户所有，entrypoint 启动时也会按 PUID/PGID 再 chown 一次。
+注意：该方式只带 `ffmpeg`，没有 `ffprobe`。
+
+**3. 持久方式（推荐）：挂载静态 ffmpeg**
+
+把静态编译的 `ffmpeg` 放到宿主机 `data/bin/ffmpeg`（`/data` 已是持久卷），
+然后在 compose 里加环境变量，重建容器也不会丢：
+
+```yaml
+    environment:
+      FFMPEG_BIN: "/data/bin/ffmpeg"
+      FFPROBE_BIN: "/data/bin/ffprobe"   # 可选
+```
+
+也可以在页面「设置 → ffmpeg 路径」里直接填 `/data/bin/ffmpeg`，
+效果与 `FFMPEG_BIN` 相同。
+
+> 使用者自行安装/分发的 ffmpeg 需自行确认许可证合规性。
+
+## 引擎 / 模型
+
+- 引擎来自 `engine/funasr-llamacpp-linux-x64*.tar.gz`（上游 FunASR v1.4.29）。
+- 模型：`funasr-gguf/sensevoice-small-q8.gguf`、`fsmn-vad.gguf`（随部署目录上传，
+  sha256 已校验）。
+- 当前只部署 CPU / AVX2；服务器无 GPU，未复制 Vulkan/CUDA 二进制。
+  `/api/env` 会显示实际选中的后端。
