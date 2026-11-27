@@ -2585,7 +2585,7 @@ def _cli_main() -> None:
 
     import uvicorn
 
-    uvicorn.run("main:app", host=args.host, port=args.port, reload=False)
+    uvicorn.run(app, host=args.host, port=args.port, reload=False)
 
 
 if __name__ == "__main__":

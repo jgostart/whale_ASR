@@ -100,3 +100,30 @@ dialog.modal::backdrop {
   header { align-items: flex-start; }
   .card { padding: 16px; }
 }
+
+/* Agent Skill introduction */
+.skill-guide { border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: var(--card); margin-bottom: 18px; }
+.skill-guide-hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 32px; padding: 32px; background: radial-gradient(ellipse at 0 0, #eee5cc, transparent 70%), linear-gradient(120deg, #faf3e6, #fffaf3); }
+.skill-eyebrow { display: block; color: var(--accent-2); font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+.skill-guide-hero h2 { font-size: clamp(24px, 3vw, 32px); line-height: 1.3; margin: 10px 0; letter-spacing: -.025em; }
+.skill-guide p { color: var(--text-soft); margin: 8px 0 0; font-size: 13px; line-height: 1.8; }
+.skill-prompt { position: relative; padding: 22px 24px; border: 1px solid var(--accent-line); border-radius: 14px; background: rgba(255, 253, 248, .85); box-shadow: 0 8px 26px var(--shadow); }
+.skill-prompt-mark { position: absolute; right: 15px; top: -8px; color: var(--accent-line); font: 72px Georgia, serif; pointer-events: none; }
+.skill-prompt blockquote { margin: 12px 0 0; font-size: 16px; line-height: 1.8; font-weight: 550; }
+.skill-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 24px 32px; gap: 24px; }
+.skill-step { display: flex; gap: 12px; }
+.skill-step-number { color: var(--accent); font-size: 12px; font-weight: 750; padding-top: 2px; }
+.skill-step h3, .skill-temporary h3 { font-size: 14px; margin: 0; }
+.skill-temporary { border-top: 1px solid var(--border-soft); padding: 18px 32px; background: var(--surface-2); }
+.skill-network { padding: 20px; margin: 20px 0 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.skill-network > h3 { font-size: 14px; margin: 0 0 16px; }
+.skill-network-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.skill-network h4 { font-size: 13px; margin: 0 0 6px; color: var(--accent-2); }
+.skill-network p { font-size: 12px; color: var(--text-soft); line-height: 1.8; margin: 0; overflow-wrap: anywhere; }
+.skill-network .skill-credential { padding-top: 14px; margin-top: 16px; border-top: 1px solid var(--border-soft); color: var(--muted); }
+@media (max-width: 760px) {
+  .skill-guide-hero { grid-template-columns: 1fr; gap: 20px; padding: 24px; }
+  .skill-steps, .skill-network-grid { grid-template-columns: 1fr; gap: 18px; }
+  .skill-steps { padding: 24px; }
+  .skill-temporary { padding: 18px 24px; }
+}

@@ -193,3 +193,7 @@ section.tab.active { display: block; }
   .auth-card .brand .logo { width: 144px; height: 144px; border-radius: 30px; }
   h1 { font-size: 23px; }
 }
+
+.github-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.github-link svg { flex-shrink: 0; }
+.github-link:hover { filter: brightness(.9); }

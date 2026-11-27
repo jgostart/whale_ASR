@@ -14,13 +14,14 @@ import json
 import os
 import platform
 import shutil
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 FUNASR_ROOT = PROJECT_ROOT.parent
 ENGINE_ROOT = FUNASR_ROOT / "engine"
 MODEL_ROOT = FUNASR_ROOT / "funasr-gguf"

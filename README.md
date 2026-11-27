@@ -17,6 +17,32 @@ Web 服务：上传音频或视频，自动转写为文本、SRT 字幕和结构
 > [FunASR runtime/llama.cpp](https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp)
 > 提供；模型权重遵循 FunASR Model License，请保留模型名称与来源。
 
+推理引擎基于 [modelscope/FunASR](https://github.com/modelscope/FunASR) 的 llama.cpp runtime。
+支持 **Windows x86-64（AVX2 / Vulkan）、Linux x86-64 Docker、Linux ARM64 Docker**（不含 32 位 x86）。
+项目计划开源：[jgostart/whale_ASR](https://github.com/jgostart/whale_ASR)。
+
+## 模型说明
+
+以下根据 [SenseVoice 官方说明](https://github.com/FunAudioLLM/SenseVoice) 整理：
+SenseVoice 提供语音识别、语种识别、情感识别和音频事件检测能力。
+本项目使用 SenseVoiceSmall，支持中文、粤语、英语、日语和韩语，采用非自回归结构。
+富文本输出可包含情感与音频事件标签；FSMN-VAD 用于语音活动检测和分段。
+模型能力不等同于本网页已实现的功能，当前服务以文件离线转写为主。
+
+## 推理引擎与发布版本
+
+在「设置 → 推理后端」选择自动 / AVX2 / Vulkan / CUDA / CPU，并配置对应引擎路径。
+当前上游预编译 CUDA 引擎仅提供 Windows 版本；由于体积较大，Windows 发布包不内置 CUDA。
+可手动下载，或点击设置页的官方下载入口，解压后填写 CUDA 可执行文件路径。
+[FunASR 引擎下载](https://github.com/modelscope/FunASR/releases)。
+
+Windows 发布包使用 PyInstaller，内置 AVX2 与 Vulkan 引擎；模型另行下载。
+Docker Hub 计划提供 `avx2`、`avx2_vulkan`、`arm64` 三种标签，构建与发布见 [发布说明](docs/RELEASE.md)。
+
+## 下一版本计划
+
+- 对 NAS 内已有的音频或视频直接生成转写文本。
+
 ## 支持的语言
 
 模型：[SenseVoiceSmall](https://www.modelscope.cn/models/iic/SenseVoiceSmall)，自动识别语种，网页端无需手动选择。
@@ -245,3 +271,9 @@ API Key  : 在「令牌管理」页创建的 API 令牌
 - 模型：SenseVoiceSmall / FSMN-VAD，遵循 FunASR Model License，需保留模型名称与来源
 - ffmpeg 不随镜像分发（GPL/LGPL），由使用者自行安装并自行确认许可合规
 - 本项目代码许可证：发布前请补充 `LICENSE`（建议 MIT）
+
+## 致谢与延伸阅读
+
+WhaleASR 的语音转写能力依托阿里巴巴开源语音项目 [FunASR](https://github.com/modelscope/FunASR)。感谢上游团队与开源社区，让语音识别能够更方便地运行在个人电脑和 NAS 上。
+
+如果你也对大语言模型感兴趣，不妨看看 [Qwen3.8-27B](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B)，或通过[阿里云千问官网](https://www.aliyun.com/product/qwen)关注 Qwen4 系列及后续进展。语音转写之后，也可以把文本交给你使用的 AI，进一步总结、分析和整理知识。

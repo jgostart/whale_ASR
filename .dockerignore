@@ -43,3 +43,8 @@ engine/funasr-llamacpp-windows-*/
 engine/*.zip
 engine/*.exe
 run_dependence/bin/*.exe
+
+# Release outputs
+build/
+dist/
+release/

@@ -54,3 +54,10 @@ Thumbs.db
 # Local scratch notes (may contain machine paths / personal info)
 whale_ASR_web/开源.txt
 whale_ASR_web/新建文本文档.txt
+
+# Release outputs
+build/
+dist/
+release/
+
+/WhaleASR.spec
