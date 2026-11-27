@@ -257,3 +257,9 @@ API Key  : 「トークン管理」で作成した API トークン
 - モデル：SenseVoiceSmall / FSMN-VAD。FunASR Model License に従い、モデル名と出典を保持
 - ffmpeg はイメージに同梱されません（GPL/LGPL）。利用者が自身でインストールし、ライセンス遵守を確認してください
 - 本プロジェクトのコードライセンス：リリース前に `LICENSE` を追加してください（MIT 推奨）
+
+## 謝辞と関連情報
+
+WhaleASR の文字起こし機能は、Alibaba のオープンソース音声プロジェクト [FunASR](https://github.com/modelscope/FunASR) を基盤としています。音声認識をパソコンや NAS で手軽に利用できるようにしてくださった開発チームとオープンソースコミュニティに感謝します。
+
+大規模言語モデルにも興味がある方は、[Qwen3.8-27B](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B) や、[Alibaba Cloud の Qwen 公式サイト](https://www.aliyun.com/product/qwen)で Qwen4 シリーズと今後の展開をご覧ください。文字起こし後のテキストをお使いの AI に渡して、要約・分析・知識の整理に活用することもできます。

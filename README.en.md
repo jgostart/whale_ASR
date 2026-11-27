@@ -268,3 +268,9 @@ Full details: [`whale_ASR_web/WEBUI.md`](whale_ASR_web/WEBUI.md).
 - Models: SenseVoiceSmall / FSMN-VAD under the FunASR Model License; keep model names and sources
 - ffmpeg is not bundled (GPL/LGPL); install it yourself and verify license compliance
 - Project code license: add a `LICENSE` before release (MIT suggested)
+
+## Acknowledgments and further reading
+
+WhaleASR's speech transcription is powered by [FunASR](https://github.com/modelscope/FunASR), Alibaba's open-source speech project. Thanks to the upstream team and open-source community for making speech recognition more accessible on personal computers and NAS devices.
+
+If you are interested in large language models, explore [Qwen3.8-27B](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B), or follow the Qwen4 series and future developments on the [Alibaba Cloud Qwen website](https://www.aliyun.com/product/qwen). After transcription, you can also give the text to your AI tool for summaries, analysis, and knowledge organization.

@@ -245,3 +245,9 @@ API Key  : 喺「令牌管理」頁建立嘅 API 令牌
 - 模型：SenseVoiceSmall / FSMN-VAD，跟 FunASR Model License，要保留模型名稱同來源
 - ffmpeg 唔會隨鏡像分發（GPL/LGPL），由使用者自己安裝並自行確認許可合規
 - 本項目代碼許可證：發佈前請補充 `LICENSE`（建議 MIT）
+
+## 鳴謝與延伸閱讀
+
+WhaleASR 嘅語音轉寫能力建基於阿里巴巴開源語音項目 [FunASR](https://github.com/modelscope/FunASR)。多謝上游團隊同開源社群，令語音識別可以更方便噉喺個人電腦同 NAS 上運行。
+
+如果你都對大型語言模型有興趣，不妨睇吓 [Qwen3.8-27B](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B)，或者透過[阿里雲千問官網](https://www.aliyun.com/product/qwen)留意 Qwen4 系列同之後嘅發展。轉寫完成後，你亦可以將文字交畀你用開嘅 AI，進一步總結、分析同整理知識。

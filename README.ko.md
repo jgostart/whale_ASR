@@ -257,3 +257,9 @@ API Key  : “토큰 관리”에서 만든 API 토큰
 - 모델: SenseVoiceSmall / FSMN-VAD, FunASR Model License를 따르며 모델 이름과 출처 유지 필요
 - ffmpeg는 이미지에 포함되지 않습니다(GPL/LGPL). 사용자가 직접 설치하고 라이선스 준수를 확인해야 합니다
 - 프로젝트 코드 라이선스: 릴리스 전에 `LICENSE`를 추가하세요(MIT 권장)
+
+## 감사의 말 및 관련 정보
+
+WhaleASR의 음성 전사 기능은 Alibaba의 오픈소스 음성 프로젝트인 [FunASR](https://github.com/modelscope/FunASR)를 기반으로 합니다. 개인용 컴퓨터와 NAS에서 음성 인식을 더 편리하게 사용할 수 있도록 기여한 개발팀과 오픈소스 커뮤니티에 감사드립니다.
+
+대규모 언어 모델에도 관심이 있다면 [Qwen3.8-27B](https://www.modelscope.cn/models/Qwen/Qwen3.8-27B)를 살펴보거나, [Alibaba Cloud Qwen 공식 사이트](https://www.aliyun.com/product/qwen)에서 Qwen4 시리즈와 향후 소식을 확인해 보세요. 전사가 끝난 텍스트를 사용 중인 AI에 전달해 요약, 분석, 지식 정리에 활용할 수도 있습니다.
