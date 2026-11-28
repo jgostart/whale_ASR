@@ -312,7 +312,7 @@ API Key  : 在「令牌管理」页创建的 API 令牌
   [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）
 - 模型：SenseVoiceSmall / FSMN-VAD，遵循 FunASR Model License，需保留模型名称与来源
 - ffmpeg 不随镜像分发（GPL/LGPL），由使用者自行安装并自行确认许可合规
-- 本项目代码许可证：发布前请补充 `LICENSE`（建议 MIT）
+- 本项目代码许可证：[Apache License 2.0](LICENSE)。个人可自由使用、修改和分发；Apache 2.0 本身允许商用。商用请先联系作者确认商用授权与支持，详见 [COMMERCIAL.md](COMMERCIAL.md)。
 
 ## 致谢与延伸阅读
 

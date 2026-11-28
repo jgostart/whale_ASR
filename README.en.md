@@ -309,7 +309,7 @@ Full details: [`whale_ASR_web/WEBUI.md`](whale_ASR_web/WEBUI.md).
   [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT)
 - Models: SenseVoiceSmall / FSMN-VAD under the FunASR Model License; keep model names and sources
 - ffmpeg is not bundled (GPL/LGPL); install it yourself and verify license compliance
-- Project code license: add a `LICENSE` before release (MIT suggested)
+- Project code license: [Apache License 2.0](LICENSE). Personal use, modification, and distribution are permitted; Apache 2.0 also permits commercial use. Commercial users are asked to contact the author for commercial authorization and support; see [COMMERCIAL.md](COMMERCIAL.md).
 
 ## Acknowledgments and further reading
 

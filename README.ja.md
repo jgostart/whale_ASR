@@ -298,7 +298,7 @@ API Key  : 「トークン管理」で作成した API トークン
   [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）
 - モデル：SenseVoiceSmall / FSMN-VAD。FunASR Model License に従い、モデル名と出典を保持
 - ffmpeg はイメージに同梱されません（GPL/LGPL）。利用者が自身でインストールし、ライセンス遵守を確認してください
-- 本プロジェクトのコードライセンス：リリース前に `LICENSE` を追加してください（MIT 推奨）
+- 本プロジェクトのコードライセンス：[Apache License 2.0](LICENSE)。個人利用・改変・配布は自由です。Apache 2.0 自体は商用利用も許可しますが、商用の場合は作者に連絡して商用ライセンス・サポートを確認してください。詳細は [COMMERCIAL.md](COMMERCIAL.md)。
 
 ## 謝辞と関連情報
 
