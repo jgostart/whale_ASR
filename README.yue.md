@@ -37,6 +37,20 @@ Web 服務：上傳音頻或者影片，自動轉寫做文字、SRT 字幕同結
 `navigator.language` 自動揀（`zh-HK` / `zh-MO` 會當係粵語），切換後會存喺本機並同步到伺服器設定。
 語言包放喺 `whale_ASR_web/frontend/src/locales/`，按需要動態載入。
 
+## 模型準確度（micro-CER）
+
+micro-CER 係**字符錯誤率**，計法係 `(替換 + 刪除 + 插入) / 參考字符數`。**越低越好**，0% 代表完全正確；唔係越大越好。
+
+184 條中文普通話音頻、`normalize_zh`、CPU 8 线程嘅 micro-CER ↓：
+
+| 模型 | micro-CER ↓ |
+| --- | ---: |
+| SenseVoiceSmall Q8 + FSMN-VAD（本項目默認） | 8.01% |
+| Fun-ASR-Nano Q8 + FSMN-VAD | 8.30% |
+| Paraformer Q8 + FSMN-VAD | 9.85% |
+
+同口徑 whisper.cpp 係 22–31%。完整對比、fp32/Q8 差異、測試方法同限制睇 [BENCHMARKS.md](whale_ASR_web/BENCHMARKS.md)。呢個係中文基準，唔代表所有語言同錄音環境。
+
 ## 實時與富文本
 
 - **實時轉寫：目前版本唔支援。** 推理以完整音頻檔案或者 VAD / 自動切分後嘅分段為單位，

@@ -39,6 +39,20 @@ WhaleASR은 FunASR의 SenseVoice / FSMN-VAD 모델을
 서버 설정에 저장됩니다. 언어 팩은 `whale_ASR_web/frontend/src/locales/`에 있으며 필요할 때
 동적으로 로드됩니다.
 
+## 모델 정확도(micro-CER)
+
+micro-CER은 **문자 오류율**이며 `(치환 + 삭제 + 삽입) / 참조 문자 수`로 계산합니다. **낮을수록 좋고**, 0%는 완전히 정확한 전사입니다. 높을수록 좋은 지표가 아닙니다.
+
+184개의 중국어 보통화 오디오, `normalize_zh`, CPU 8스레드 기준 micro-CER ↓:
+
+| 모델 | micro-CER ↓ |
+| --- | ---: |
+| SenseVoiceSmall Q8 + FSMN-VAD(이 프로젝트 기본값) | 8.01% |
+| Fun-ASR-Nano Q8 + FSMN-VAD | 8.30% |
+| Paraformer Q8 + FSMN-VAD | 9.85% |
+
+같은 기준에서 whisper.cpp는 22–31%입니다. 전체 비교, fp32/Q8 차이, 평가 방법과 주의사항은 [BENCHMARKS.md](whale_ASR_web/BENCHMARKS.md)를 참고하세요. 중국어 기준이므로 모든 언어와 녹음 환경을 대표하지 않습니다.
+
 ## 실시간 및 리치 텍스트
 
 - **실시간 전사: 현재 버전에서는 지원하지 않습니다.** 추론은 전체 오디오 파일 또는

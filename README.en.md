@@ -41,6 +41,20 @@ first visit it picks a language from `navigator.language` (`zh-HK` / `zh-MO` map
 Cantonese), then persists the choice locally and in server settings. Locale packs live in
 `whale_ASR_web/frontend/src/locales/` and are loaded on demand.
 
+## Model accuracy (micro-CER)
+
+micro-CER is a **character error rate**, calculated as `(substitutions + deletions + insertions) / reference characters`. **Lower is better**; 0% means a perfect transcript. It is not an accuracy score where higher is better.
+
+Benchmark: 184 real Mandarin clips, `normalize_zh`, CPU 8 threads. micro-CER ↓:
+
+| Model | micro-CER ↓ |
+| --- | ---: |
+| SenseVoiceSmall Q8 + FSMN-VAD (default) | 8.01% |
+| Fun-ASR-Nano Q8 + FSMN-VAD | 8.30% |
+| Paraformer Q8 + FSMN-VAD | 9.85% |
+
+The same benchmark puts whisper.cpp at 22–31%. See [BENCHMARKS.md](whale_ASR_web/BENCHMARKS.md) for the full table, fp32/Q8 differences, methodology, and caveats. This is a Mandarin benchmark; it does not represent every language or recording condition.
+
 ## Realtime and rich text
 
 - **Realtime transcription is not supported in this version.** Inference works on a

@@ -63,6 +63,20 @@ Docker Hub 已发布公开镜像 `jgostart/whale_asr`，提供 `avx2`、`avx2_vu
 `navigator.language` 自动选择（`zh-HK` / `zh-MO` 映射为粤语），切换后保存到本机并同步到服务器设置。
 语言包位于 `whale_ASR_web/frontend/src/locales/`，按需动态加载。
 
+## 模型准确率（micro-CER）
+
+micro-CER 是**字符错误率**，计算方式为 `(替换 + 删除 + 插入) / 参考字符数`。**越低越好**，0% 表示完全正确；它不是越大越好的准确率指标。
+
+以下为 184 条中文普通话音视频的 micro-CER（`normalize_zh` 口径，CPU 8 线程，越低越好）：
+
+| 模型 | micro-CER ↓ |
+| --- | ---: |
+| SenseVoiceSmall Q8 + FSMN-VAD（本项目默认） | 8.01% |
+| Fun-ASR-Nano Q8 + FSMN-VAD | 8.30% |
+| Paraformer Q8 + FSMN-VAD | 9.85% |
+
+同口径 whisper.cpp 为 22%–31%。完整对比、fp32/Q8 差异、测试方法和限制见 [BENCHMARKS.md](whale_ASR_web/BENCHMARKS.md)。这是中文基准，不能直接代表所有语言和录音场景。
+
 ## 实时与富文本
 
 - **实时转写：当前版本不支持。** 推理以完整音频文件或 VAD / 自动切分后的分段为单位，

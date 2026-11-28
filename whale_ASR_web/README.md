@@ -291,7 +291,8 @@ CER matches PyTorch within 0.02% under identical conditions). See per-model READ
 - **Built-in FSMN-VAD (`--vad fsmn-vad.gguf`)** segments long audio inside the binary
   (native ggml, no Python front end); all three tools support it. Bare-binary full-184
   micro-CER: SenseVoice **8.01** / Paraformer **9.85** / Fun-ASR-Nano **8.30** (see
-  [BENCHMARKS.md](BENCHMARKS.md)). `--chunk` fixed-window remains a simpler fallback.
+  [BENCHMARKS.md](BENCHMARKS.md)). micro-CER is an error rate: **lower is better**,
+  not an accuracy score. `--chunk` fixed-window remains a simpler fallback.
 - This adds a new `runtime/llama.cpp/` directory only; no existing code is modified.
 
 ## Further reading
