@@ -8,7 +8,7 @@
 
 ## 商用联系
 
-- 邮箱：gotimegoa@163.com
+- 邮箱：agopower@163.com
 - 或通过 GitHub Issues 留言：<https://github.com/jgostart/whale_ASR/issues>
 
 请在联系时说明：公司/项目名称、使用场景、部署规模，以及是否需要技术支持或定制开发。
