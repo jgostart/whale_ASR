@@ -118,6 +118,8 @@ whale_ASR/
 
 ### 本機 / Windows
 
+> 普通用戶唔使由源碼建置。可以直接喺 [GitHub Releases](https://github.com/jgostart/whale_ASR/releases) 下載 `WhaleASR-windows-x64-avx2-vulkan.zip`，解壓後行 `WhaleASR.exe`。
+
 ```powershell
 cd L:\whale_ASR\whale_ASR_web
 uv sync

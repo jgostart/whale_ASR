@@ -135,6 +135,8 @@ whale_ASR/
 
 ### Local / Windows
 
+> End users do not need to build from source. Download `WhaleASR-windows-x64-avx2-vulkan.zip` from [GitHub Releases](https://github.com/jgostart/whale_ASR/releases), unzip it, and run `WhaleASR.exe`.
+
 ```powershell
 cd L:\whale_ASR\whale_ASR_web
 uv sync
