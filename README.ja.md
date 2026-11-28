@@ -82,7 +82,7 @@ Web UI も中国語 / 広東語 / 英語 / 日本語 / 韓国語に対応して�
 - **Web UI**：ドラッグ＆ドロップ（複数ファイル自動キュー）、キュー進捗、SRT/TXT/JSON ダウンロード、環境チェック、キャッシュ管理。
 - **Agent Skill**：Web から `whaleasr-transcribe` をワンクリック生成。Python 標準ライブラリのみに依存。
 - **Dify**：OpenAI 互換の `/v1/audio/transcriptions` を提供。
-- **Docker**：Debian 13。CPU/AVX2/Vulkan を内蔵し、CUDA は任意イメージ。
+- **Docker**：Debian 13。CPU/AVX2/Vulkan と SenseVoice/FSMN-VAD モデルを内蔵し、CUDA は任意イメージ。
 - **NAS 向け**：PUID/PGID、データ／モデルの分離ボリューム、容量／期間による自動クリーンアップ。
 
 ## ディレクトリ構成
@@ -160,6 +160,34 @@ L:\whale_ASR\funasr-gguf\fsmn-vad.gguf
 バイナリは `engine/` から自動選択されます：AVX2 があれば AVX2、なければ汎用 CPU。
 Vulkan 版があり、ハードウェア GPU が検出されればそちらを優先します。
 
+### Docker Hub ですぐ実行
+
+公開イメージ `jgostart/whale_asr` には SenseVoiceSmall Q8 と FSMN-VAD GGUF モデルが同梱されています。モデルのダウンロードや `/models` のマウントは不要です。
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+# ブラウザで http://NAS-IP:12888 を開く
+```
+
+タグ：`avx2`（amd64、CPU + AVX2）、`avx2_vulkan`（amd64、CPU + AVX2 + Vulkan）、`arm64`（ARM64）。
+Vulkan 版は `--device /dev/dri:/dev/dri --group-add video --group-add render` を追加します。
+
+中国本土ではミラープレフィックスを利用できます：
+
+```bash
+docker pull docker.1ms.run/jgostart/whale_asr:avx2
+docker pull docker.xuanyuan.me/jgostart/whale_asr:avx2
+```
+
+上記ミラーが制限されている場合は `docker.1panel.live/jgostart/whale_asr:avx2` を試してください。
+
+fnOS：Docker → イメージリポジトリ → 右上の「設定」→「加速元設定」→「追加」で `https://docker.1ms.run`（または `https://docker.xuanyuan.me`）を入力し、一覧の先頭へドラッグして「保存して Docker を再起動」をクリックします。システム設定を変更せず、ミラープレフィックスだけを使うこともできます。
+
 ### Docker（Debian 13）
 
 ```bash
@@ -175,7 +203,7 @@ root 実行される `run_dependence` に転送され、固定コマンド `apt 
 実行します（前に `apt-get update`）。このサービスは `127.0.0.1` のみを監視します。
 詳細は `run_dependence/README.md` を参照してください。
 
-モデルは `./funasr-gguf:/models:ro` でマウントします。ビルド時は
+モデルは `./funasr-gguf:/models:ro` でマウントします。リリースイメージにはモデルが同梱されているため、このマウントは不要です。ビルド時は
 `engine/funasr-llamacpp-linux-*.tar.gz` を優先し、なければ上流 Release からダウンロードして
 SHA256 を検証します。
 

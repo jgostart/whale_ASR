@@ -1,6 +1,6 @@
 # 发布准备
 
-仓库：`jgostart/whale_asr`。Docker Hub 仓库保持 Private，待 GitHub 一起公开。
+仓库：`jgostart/whale_asr`。Docker Hub 公开仓库 `jgostart/whale_asr` 已发布 `avx2`、`avx2_vulkan`、`arm64` 三个标签。
 
 ## Windows x64
 
@@ -25,11 +25,10 @@ ARM64 需 ARM64 原生构建节点或预先配置 QEMU/binfmt。
 | avx2_vulkan | linux/amd64 | CPU + AVX2 + Vulkan |
 | arm64 | linux/arm64 | ARM64 CPU |
 
-先在 Hub 建立 Private 仓库并执行 `docker login`。
-确认私有后使用 `PUSH=1 sh scripts/docker-release.sh` 构建并推送；脚本不修改仓库可见性。
-保留 `/data` 数据卷和 `/models` 模型卷，映射 `12888:12888`。
-Vulkan 额外映射 `/dev/dri`，加入 render 设备所属组。镜像不包含模型与 ffmpeg。
-公开前应在对应硬件验证健康检查、首次登录、模型加载及一次实际转写。
+公开仓库为 `jgostart/whale_asr`。更新时先 `docker login`，再逐标签 `docker push` 或使用 `PUSH=1 sh scripts/docker-release.sh`。
+镜像内置 `funasr-gguf/` 下的 SenseVoiceSmall Q8 与 FSMN-VAD 模型，不再需要 `/models` 卷；源码构建可传 `--build-arg INCLUDE_MODELS=0` 关闭。
+保留 `/data` 数据卷，映射 `12888:12888`。Vulkan 额外映射 `/dev/dri`，加入 render 设备所属组；镜像不包含 ffmpeg。
+国内网络可加 `docker.1ms.run/` 或 `docker.xuanyuan.me/` 前缀，或把镜像地址加入 Docker 的 `registry-mirrors`。
 
 ## 本轮验证（2026-11-27）
 
@@ -40,3 +39,10 @@ Vulkan 额外映射 `/dev/dri`，加入 render 设备所属组。镜像不包含
 - AVX2 / Vulkan 加速路径仍需在目标硬件验证，本包为预发布候选。
 - Docker Hub 私有仓库已创建，未推送镜像。飞牛默认 Docker 代理返回 401；备用源构建正在下载基础镜像。
 - ARM64 安装助手已交叉编译；当前飞牛没有 ARM64 binfmt 模拟器，ARM64 镜像尚未实构建。
+
+## Docker Hub 发布验证（2026-11-28）
+
+- 公开仓库 `jgostart/whale_asr` 已删除旧标签并重新推送 `avx2`、`avx2_vulkan`、`arm64`；三个镜像都内置 SenseVoiceSmall Q8 与 FSMN-VAD，旧的无模型镜像已移除。
+- 飞牛通过 `docker.1ms.run` 镜像源无凭据拉取 `avx2`，未挂载 `/models` 启动成功，健康检查和 OpenAI 兼容转写通过。
+- `docker.1ms.run` 连续拉取后出现上游 429 限流；稍后重试或改用代理。`docker.xuanyuan.me` 免费节点实测 429「免费节点当前繁忙」，需要稍后重试或使用轩辕专业版。`docker.1panel.live` 实测可正常拉取，可作为备用前缀。
+- `avx2_vulkan` 在无可用硬件 GPU 时回退 CPU；`arm64` 镜像在飞牛 QEMU 下验证过架构、模型和启动，`run_dependence` 与 `run_dependence-linux-arm64` 哈希一致。

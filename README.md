@@ -36,8 +36,8 @@ SenseVoice 提供语音识别、语种识别、情感识别和音频事件检测
 可手动下载，或点击设置页的官方下载入口，解压后填写 CUDA 可执行文件路径。
 [FunASR 引擎下载](https://github.com/modelscope/FunASR/releases)。
 
-Windows 发布包使用 PyInstaller，内置 AVX2 与 Vulkan 引擎；模型另行下载。
-Docker Hub 计划提供 `avx2`、`avx2_vulkan`、`arm64` 三种标签，构建与发布见 [发布说明](docs/RELEASE.md)。
+Windows 发布包使用 PyInstaller，内置 AVX2 与 Vulkan 引擎，并包含 SenseVoiceSmall Q8 与 FSMN-VAD 模型。
+Docker Hub 已发布公开镜像 `jgostart/whale_asr`，提供 `avx2`、`avx2_vulkan`、`arm64` 三种标签，拉取与运行见 [DEPLOY.md](DEPLOY.md)。
 
 ## 下一版本计划
 
@@ -102,7 +102,7 @@ Docker Hub 计划提供 `avx2`、`avx2_vulkan`、`arm64` 三种标签，构建�
 - **Web UI**：拖拽上传（支持多文件自动排队）、队列进度、SRT/TXT/JSON 下载、环境检测、缓存管理。
 - **Agent Skill**：网页一键生成 `whaleasr-transcribe`，只依赖 Python 标准库。
 - **Dify**：提供 OpenAI 兼容的 `/v1/audio/transcriptions`。
-- **Docker**：Debian 13，镜像内置 CPU/AVX2/Vulkan；CUDA 为可选镜像。
+- **Docker**：Debian 13，镜像内置 CPU/AVX2/Vulkan 和 SenseVoice/FSMN-VAD 模型；CUDA 为可选镜像。
 - **NAS 友好**：PUID/PGID、数据/模型分卷、按容量/时长自动清理。
 
 ## 目录结构
@@ -178,6 +178,34 @@ L:\whale_ASR\funasr-gguf\fsmn-vad.gguf
 二进制默认从 `engine/` 自动选择：有 AVX2 用 AVX2，否则用通用 CPU 版本；
 Vulkan 版存在且检测到硬件 GPU 时会优先使用。
 
+### Docker Hub 一键运行
+
+公开镜像 `jgostart/whale_asr` 已内置 SenseVoiceSmall Q8 与 FSMN-VAD GGUF 模型，无需下载模型，也不需要挂载 `/models`。
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+# 浏览器打开 http://NAS-IP:12888
+```
+
+标签：`avx2`（amd64，CPU + AVX2）、`avx2_vulkan`（amd64，CPU + AVX2 + Vulkan）、`arm64`（ARM64）。
+Vulkan 版追加 `--device /dev/dri:/dev/dri --group-add video --group-add render`。
+
+国内网络可改用镜像前缀：
+
+```bash
+docker pull docker.1ms.run/jgostart/whale_asr:avx2
+docker pull docker.xuanyuan.me/jgostart/whale_asr:avx2
+```
+
+若以上镜像限流，可使用 `docker.1panel.live/jgostart/whale_asr:avx2`。
+
+飞牛 fnOS：打开 Docker → 镜像仓库 → 右上角「设置」→「加速源设置」→「添加」，填 `https://docker.1ms.run`（或 `https://docker.xuanyuan.me`），确定后拖到列表首位，点「保存并重启 Docker」。也可以只在使用时加镜像前缀，不修改系统设置。
+
 ### Docker（Debian 13）
 
 ```bash
@@ -192,7 +220,7 @@ docker compose up -d --build
 `run_dependence`，执行固定命令 `apt install ffmpeg -y`（安装前自动
 `apt-get update`）。该服务只监听 `127.0.0.1`，详见 `run_dependence/README.md`。
 
-模型通过 `./funasr-gguf:/models:ro` 挂载。构建时优先使用
+模型通过 `./funasr-gguf:/models:ro` 挂载；发布镜像已内置模型，不需要该挂载。构建时优先使用
 `engine/funasr-llamacpp-linux-*.tar.gz`，没有则从上游 Release 下载并校验 SHA256。
 
 Vulkan（Intel/AMD 核显）在 compose 中放开 `/dev/dri`；CUDA 使用：

@@ -76,7 +76,7 @@ Web 服務：上傳音頻或者影片，自動轉寫做文字、SRT 字幕同結
 - **Web UI**：拖拽上傳（支援多檔案自動排隊）、隊列進度、SRT/TXT/JSON 下載、環境檢查、快取管理。
 - **Agent Skill**：網頁一鍵產生 `whaleasr-transcribe`，只依賴 Python 標準庫。
 - **Dify**：提供 OpenAI 兼容嘅 `/v1/audio/transcriptions`。
-- **Docker**：Debian 13，鏡像內置 CPU/AVX2/Vulkan；CUDA 係可選鏡像。
+- **Docker**：Debian 13，鏡像內置 CPU/AVX2/Vulkan 同 SenseVoice/FSMN-VAD 模型；CUDA 係可選鏡像。
 - **NAS 友好**：PUID/PGID、資料/模型分卷、按容量/時長自動清理。
 
 ## 目錄結構
@@ -152,6 +152,34 @@ L:\whale_ASR\funasr-gguf\fsmn-vad.gguf
 二進位檔預設由 `engine/` 自動揀：有 AVX2 用 AVX2，否則用通用 CPU 版；
 Vulkan 版存在而且偵測到硬件 GPU 時會優先使用。
 
+### Docker Hub 一鍵運行
+
+公開鏡像 `jgostart/whale_asr` 已經內置 SenseVoiceSmall Q8 同 FSMN-VAD GGUF 模型，唔使下載模型，亦唔使掛載 `/models`。
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+# 用瀏覽器開 http://NAS-IP:12888
+```
+
+標籤：`avx2`（amd64，CPU + AVX2）、`avx2_vulkan`（amd64，CPU + AVX2 + Vulkan）、`arm64`（ARM64）。
+Vulkan 版加 `--device /dev/dri:/dev/dri --group-add video --group-add render`。
+
+國內可以用鏡像前綴：
+
+```bash
+docker pull docker.1ms.run/jgostart/whale_asr:avx2
+docker pull docker.xuanyuan.me/jgostart/whale_asr:avx2
+```
+
+如果以上鏡像限流，可以用 `docker.1panel.live/jgostart/whale_asr:avx2`。
+
+飛牛 fnOS：開 Docker → 鏡像倉庫 → 右上角「設定」→「加速源設定」→「新增」，填 `https://docker.1ms.run`（或者 `https://docker.xuanyuan.me`），確定之後拖去列表最頂，撳「儲存並重啟 Docker」。亦可以只喺使用時加鏡像前綴，唔改系統設定。
+
 ### Docker（Debian 13）
 
 ```bash
@@ -166,7 +194,7 @@ docker compose up -d --build
 `run_dependence`，執行固定命令 `apt install ffmpeg -y`（安裝前自動
 `apt-get update`）。呢個服務只監聽 `127.0.0.1`，詳情睇 `run_dependence/README.md`。
 
-模型經 `./funasr-gguf:/models:ro` 掛載。建置時優先使用
+模型經 `./funasr-gguf:/models:ro` 掛載；發佈鏡像已經內置模型，唔需要呢個掛載。建置時優先使用
 `engine/funasr-llamacpp-linux-*.tar.gz`，冇就由上游 Release 下載並校驗 SHA256。
 
 Vulkan（Intel/AMD 核顯）喺 compose 放開 `/dev/dri`；CUDA 用：

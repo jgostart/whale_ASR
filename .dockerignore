@@ -20,7 +20,7 @@ whaleASR.png
 
 # Runtime data and large local artifacts
 data/
-funasr-gguf/
+funasr-gguf/.cache/
 whale_ASR_web/.venv/
 whale_ASR_web/storage/
 whale_ASR_web/tool/
@@ -31,6 +31,7 @@ whale_ASR_web/*.db-wal
 whale_ASR_web/*.db-shm
 whale_ASR_web/.work/
 *.gguf
+!funasr-gguf/*.gguf
 *.wav
 *.mp3
 *.m4a

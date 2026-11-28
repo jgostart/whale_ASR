@@ -112,6 +112,18 @@ WORKDIR /app
 COPY whale_ASR_web/ /app
 COPY --from=assets /out/cpu /app/bin/cpu
 COPY --from=assets /out/avx2 /app/bin/avx2
+# 发布镜像内置模型，用户拉取后无需再下载或挂载 /models。
+# 不需要模型的源码构建可传 --build-arg INCLUDE_MODELS=0。
+ARG INCLUDE_MODELS=1
+COPY funasr-gguf/ /tmp/models/
+RUN set -eux; \
+    if [ "$INCLUDE_MODELS" = "1" ]; then \
+      test -f /tmp/models/sensevoice-small-q8.gguf; \
+      test -f /tmp/models/fsmn-vad.gguf; \
+      cp /tmp/models/*.gguf /models/; \
+    fi; \
+    rm -rf /tmp/models; \
+    chown -R asr:asr /models
 # root 安装助手：仅监听容器内 127.0.0.1，供网页 apt 安装按钮使用。
 # 构建前先在本地执行 run_dependence\build.bat。
 COPY run_dependence/bin/run_dependence-linux-${TARGETARCH} /usr/local/bin/run_dependence

@@ -93,7 +93,7 @@ Cantonese), then persists the choice locally and in server settings. Locale pack
   downloads, environment check, cache management.
 - **Agent Skill**: one-click `whaleasr-transcribe` generation, Python standard library only.
 - **Dify**: OpenAI-compatible `/v1/audio/transcriptions`.
-- **Docker**: Debian 13 with CPU/AVX2/Vulkan built in; CUDA is an optional image.
+- **Docker**: Debian 13 with CPU/AVX2/Vulkan built in, plus SenseVoice/FSMN-VAD models; CUDA is an optional image.
 - **NAS friendly**: PUID/PGID, separate data/model volumes, automatic cleanup by size/age.
 
 ## Layout
@@ -171,6 +171,34 @@ are available in China.
 Binaries are auto-selected from `engine/`: AVX2 if available, otherwise generic CPU; a
 Vulkan build is preferred when a hardware GPU is detected.
 
+### Docker Hub quick start
+
+The public `jgostart/whale_asr` image bundles the SenseVoiceSmall Q8 and FSMN-VAD GGUF models. No model download or `/models` mount is required.
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+# open http://NAS-IP:12888
+```
+
+Tags: `avx2` (amd64, CPU + AVX2), `avx2_vulkan` (amd64, CPU + AVX2 + Vulkan), `arm64` (ARM64).
+For Vulkan add `--device /dev/dri:/dev/dri --group-add video --group-add render`.
+
+In mainland China, use a mirror prefix:
+
+```bash
+docker pull docker.1ms.run/jgostart/whale_asr:avx2
+docker pull docker.xuanyuan.me/jgostart/whale_asr:avx2
+```
+
+If those mirrors are rate-limited, try `docker.1panel.live/jgostart/whale_asr:avx2`.
+
+fnOS: open Docker → Registry → Settings (top right) → Acceleration source → Add `https://docker.1ms.run` (or `https://docker.xuanyuan.me`), drag it to the top, then click Save and restart Docker. You can also use the mirror prefix without changing system settings.
+
 ### Docker (Debian 13)
 
 ```bash
@@ -186,7 +214,7 @@ docker compose up -d --build
 `apt install ffmpeg -y` (after `apt-get update`). The helper listens only on `127.0.0.1`;
 see `run_dependence/README.md`.
 
-Models are mounted with `./funasr-gguf:/models:ro`. Builds prefer
+Models are mounted with `./funasr-gguf:/models:ro`; release images already bundle the models and do not need this mount. Builds prefer
 `engine/funasr-llamacpp-linux-*.tar.gz`; otherwise the upstream release is downloaded and
 SHA256-verified.
 

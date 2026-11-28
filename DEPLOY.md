@@ -3,6 +3,51 @@
 > 当前状态：已部署在 `/opt/whale_ASR` 并运行，访问 `http://124.223.200.162:12888`。
 > 腾讯云安全组与 ufw 均已放行 TCP 12888，数据卷 `/opt/whale_ASR/data` 已持久化。
 
+## Docker Hub 镜像
+
+公开镜像仓库：`jgostart/whale_asr`。
+
+| 标签 | 架构 | 引擎 |
+| --- | --- | --- |
+| `avx2` | linux/amd64 | CPU + AVX2 |
+| `avx2_vulkan` | linux/amd64 | CPU + AVX2 + Vulkan |
+| `arm64` | linux/arm64 | ARM64 CPU |
+
+镜像已内置 SenseVoiceSmall Q8 与 FSMN-VAD 模型，无需下载模型或挂载 `/models`；不包含 ffmpeg。`/data` 仍需持久化。
+国内网络可加 `docker.1ms.run/` 或 `docker.xuanyuan.me/` 前缀，或把 `https://docker.1ms.run` 加入 Docker 的 `registry-mirrors`。轩辕免费镜像可能返回 429 限流，失败时优先用 1ms。
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+```
+
+Vulkan 版额外挂载 GPU：
+
+```bash
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  --device /dev/dri:/dev/dri --group-add video --group-add render \
+  jgostart/whale_asr:avx2_vulkan
+```
+
+### 飞牛 fnOS 添加镜像加速
+
+界面方式：打开 Docker → 镜像仓库 → 右上角「设置」→「加速源设置」→「添加」，填写 `https://docker.1ms.run`（或 `https://docker.xuanyuan.me`），备注可写「1ms」；确定后把新条目拖到列表最上方，点击「保存并重启 Docker」。
+
+SSH 方式：先备份 `/etc/docker/daemon.json`，只在原配置中追加 `registry-mirrors`，不要清空已有的 `data-root`，然后执行 `systemctl restart docker`。校验：
+
+```bash
+docker info | grep -A 5 "Registry Mirrors"
+docker pull jgostart/whale_asr:avx2
+```
+
+实测（2026-11-28）：飞牛通过 `docker.1ms.run` 镜像源无凭据拉取 `avx2` 成功；连续拉取后可能遇到上游 429 限流，稍后重试即可。`docker.xuanyuan.me` 免费节点实测返回 429「免费节点当前繁忙」，需要稍后重试或使用轩辕专业版。`docker.1panel.live/jgostart/whale_asr:avx2` 实测可正常拉取，可作为备用前缀。
+
 ## 部署位置
 
 | 项目 | 值 |

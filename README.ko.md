@@ -82,7 +82,7 @@ WhaleASR은 FunASR의 SenseVoice / FSMN-VAD 모델을
 - **Web UI**: 드래그 앤 드롭(여러 파일 자동 대기열), 대기열 진행률, SRT/TXT/JSON 다운로드, 환경 점검, 캐시 관리.
 - **Agent Skill**: 웹에서 `whaleasr-transcribe`를 원클릭 생성. Python 표준 라이브러리만 사용.
 - **Dify**: OpenAI 호환 `/v1/audio/transcriptions` 제공.
-- **Docker**: Debian 13, CPU/AVX2/Vulkan 내장. CUDA는 선택 이미지.
+- **Docker**: Debian 13, CPU/AVX2/Vulkan 및 SenseVoice/FSMN-VAD 모델 내장. CUDA는 선택 이미지.
 - **NAS 친화적**: PUID/PGID, 데이터/모델 분리 볼륨, 용량/기간 기준 자동 정리.
 
 ## 디렉터리 구조
@@ -159,6 +159,34 @@ L:\whale_ASR\funasr-gguf\fsmn-vad.gguf
 바이너리는 `engine/`에서 자동 선택됩니다: AVX2가 있으면 AVX2, 없으면 일반 CPU.
 Vulkan 빌드가 있고 하드웨어 GPU가 감지되면 우선 사용합니다.
 
+### Docker Hub 빠른 실행
+
+공개 이미지 `jgostart/whale_asr`에는 SenseVoiceSmall Q8 및 FSMN-VAD GGUF 모델이 포함되어 있어 모델을 따로 다운로드하거나 `/models`를 마운트할 필요가 없습니다.
+
+```bash
+docker pull jgostart/whale_asr:avx2
+docker run -d --name whaleasr --restart unless-stopped \
+  -p 12888:12888 \
+  -v "$PWD/data:/data" \
+  -e PUID=1000 -e PGID=1000 \
+  jgostart/whale_asr:avx2
+# 브라우저에서 http://NAS-IP:12888 열기
+```
+
+태그: `avx2`(amd64, CPU + AVX2), `avx2_vulkan`(amd64, CPU + AVX2 + Vulkan), `arm64`(ARM64).
+Vulkan 버전은 `--device /dev/dri:/dev/dri --group-add video --group-add render`를 추가합니다.
+
+중국 본토에서는 미러 접두사를 사용할 수 있습니다:
+
+```bash
+docker pull docker.1ms.run/jgostart/whale_asr:avx2
+docker pull docker.xuanyuan.me/jgostart/whale_asr:avx2
+```
+
+위 미러가 제한되면 `docker.1panel.live/jgostart/whale_asr:avx2`를 사용하세요.
+
+fnOS: Docker → 이미지 저장소 → 오른쪽 위 설정 → 가속 소스 설정 → 추가에서 `https://docker.1ms.run`(또는 `https://docker.xuanyuan.me`)을 입력하고 목록 맨 위로 드래그한 뒤 Docker 저장 및 재시작을 누릅니다. 시스템 설정을 바꾸지 않고 미러 접두사만 사용할 수도 있습니다.
+
 ### Docker (Debian 13)
 
 ```bash
@@ -174,7 +202,7 @@ docker compose up -d --build
 (실행 전 `apt-get update`). 이 서비스는 `127.0.0.1`만 수신합니다. 자세한 내용은
 `run_dependence/README.md`를 참고하세요.
 
-모델은 `./funasr-gguf:/models:ro`로 마운트합니다. 빌드 시
+모델은 `./funasr-gguf:/models:ro`로 마운트합니다. 릴리스 이미지에는 모델이 포함되어 있어 이 마운트가 필요하지 않습니다. 빌드 시
 `engine/funasr-llamacpp-linux-*.tar.gz`를 우선 사용하고, 없으면 업스트림 Release에서
 다운로드하여 SHA256을 검증합니다.
 
