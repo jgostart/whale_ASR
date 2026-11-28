@@ -2,6 +2,19 @@
 
 仓库：`jgostart/whale_asr`。Docker Hub 公开仓库 `jgostart/whale_asr` 已发布 `avx2`、`avx2_vulkan`、`arm64` 三个标签。
 
+## 版本与在线更新包
+
+版本号唯一来源是 `whale_ASR_web/version.json`（前端右上角、`/health`、`/api/system/info` 都读取它）。
+发布新版本时：
+
+1. 修改 `version.json` 与 `whale_ASR_web/pyproject.toml` 的版本号；
+2. 在 `docs/releases/<version>.md` 写发布说明（`- ` 开头的行会显示在网页更新说明里）；
+3. 执行 `python scripts/make_release.py`，生成 `dist/releases/` 下的
+   `whaleasr-web-<version>.tar.gz`、`whaleasr-backend-<version>.tar.gz`、`latest.json`；
+4. 用 `scripts/publish_release.sh` 上传到目标实例的 `/data/releases`，或任意静态服务器；
+5. 「设置 → 版本与更新」填写更新源地址（支持固定域名），即可检查并一键升级。
+
+
 ## Windows x64
 
 在项目根目录运行 `powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1`。

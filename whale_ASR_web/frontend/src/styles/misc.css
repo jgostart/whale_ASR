@@ -127,3 +127,41 @@ dialog.modal::backdrop {
   .skill-steps { padding: 24px; }
   .skill-temporary { padding: 18px 24px; }
 }
+
+/* ------------------------------------------------------------ version / update */
+.version-pill {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.version-pill.update-available {
+  color: #fffaf2;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.update-versions {
+  display: flex;
+  gap: 26px;
+  flex-wrap: wrap;
+  margin: 2px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.update-versions b { color: var(--text); font-weight: 650; margin-left: 4px; }
+.update-status { min-height: 1.5em; margin-top: 4px; }
+.update-status.ok { color: var(--ok); }
+.update-status.warn { color: var(--warn); }
+.update-status.err { color: var(--err); }
+.update-notes {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: #4c3f31;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

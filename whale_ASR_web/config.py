@@ -274,6 +274,11 @@ class Settings(BaseModel):
     auth_enabled: bool = True
     admin_token: str = ""
 
+    # Release channel used by the "check for updates" card.  Empty means the
+    # feature is off until an address is configured.  UPDATE_BASE_URL wins.
+    update_base_url: str = ""
+    update_auto_check: bool = True
+
     @field_validator("ui_language")
     @classmethod
     def _validate_language(cls, value: str) -> str:
@@ -293,6 +298,7 @@ _ENV_OVERRIDES = {
     "ffprobe_path": "FFPROBE_BIN",
     "data_dir": "BASE_DIR",
     "db_path": "WHALEASR_DB",
+    "update_base_url": "UPDATE_BASE_URL",
 }
 
 
@@ -313,6 +319,8 @@ def _apply_env(settings: Settings) -> Settings:
         patch["auth_enabled"] = False
     if os.environ.get("WHALEASR_AUTH", "").strip().lower() in {"0", "false", "off", "no", "disabled"}:
         patch["auth_enabled"] = False
+    if os.environ.get("UPDATE_AUTO_CHECK", "").strip().lower() in {"0", "false", "off", "no"}:
+        patch["update_auto_check"] = False
     return settings.model_copy(update=patch) if patch else settings
 
 

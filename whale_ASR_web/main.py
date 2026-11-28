@@ -36,6 +36,7 @@ import db as store
 import skillgen
 import storage_mgr
 import sysinfo
+import updater
 from config import (
     ALL_UPLOAD_EXTS,
     PROJECT_ROOT,
@@ -67,6 +68,17 @@ from media import (
 
 STATIC_DIR = PROJECT_ROOT / "static"
 MAX_SEGMENTS_IN_PAYLOAD = 5000
+
+# Release archives published by scripts/make_release.py are served from here so
+# every instance can be its own update source (or point UPDATE_BASE_URL at a
+# central one).
+RELEASES_DIR = Path(
+    os.environ.get("RELEASES_DIR") or (Path(effective_paths()["data_dir"]) / "releases")
+).expanduser()
+try:
+    RELEASES_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 
 # ============================================================ errors
@@ -2234,7 +2246,12 @@ async def health(
     # authenticate like every other endpoint.
     if not _is_loopback(request):
         await require_login(request, x_admin_token, authorization)
-    return {"status": "ok", "app": "whaleasr", "time": datetime.now().isoformat()}
+    return {
+        "status": "ok",
+        "app": "whaleasr",
+        "version": updater.version_info()["version"],
+        "time": datetime.now().isoformat(),
+    }
 
 
 # ============================================================ settings
@@ -2283,6 +2300,56 @@ async def put_settings(payload: Dict[str, Any], _: None = Depends(require_sessio
             cleanup_result = None
 
     return {"ok": True, "settings": public_settings(updated), "cleanup": cleanup_result}
+
+
+# ============================================================ version / update
+@app.get("/api/system/info")
+async def api_system_info(_: None = Depends(require_login)):
+    settings = get_settings()
+    info = updater.version_info()
+    base = (settings.update_base_url or "").strip()
+    return {
+        **info,
+        "update_base_url": base,
+        "update_auto_check": settings.update_auto_check,
+        "releases_url": "/releases/",
+        "apply_state": updater.apply_state(),
+    }
+
+
+@app.get("/api/system/update/state")
+async def api_update_state(_: None = Depends(require_session)):
+    return updater.apply_state()
+
+
+@app.get("/api/system/update/check")
+async def api_update_check(_: None = Depends(require_session)):
+    base = (get_settings().update_base_url or "").strip()
+    try:
+        return await asyncio.to_thread(updater.check_for_update, base)
+    except updater.UpdateError as exc:
+        raise AppError(502, exc.code, exc.message, exc.hint) from exc
+
+
+@app.post("/api/system/update/apply")
+async def api_update_apply(
+    payload: Optional[Dict[str, Any]] = None,
+    _: None = Depends(require_session),
+):
+    payload = payload or {}
+    base = str(payload.get("source") or "").strip() or (
+        get_settings().update_base_url or ""
+    ).strip()
+    restart = payload.get("restart", True) is not False
+    try:
+        return await asyncio.to_thread(
+            updater.apply_update,
+            base,
+            str(data_root()),
+            restart=restart,
+        )
+    except updater.UpdateError as exc:
+        raise AppError(400, exc.code, exc.message, exc.hint) from exc
 
 
 # ============================================================ ffmpeg
@@ -2509,6 +2576,8 @@ async def api_redoc(_: None = Depends(require_login)):
 # ============================================================ static
 if STATIC_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")
+if RELEASES_DIR.is_dir():
+    app.mount("/releases", StaticFiles(directory=str(RELEASES_DIR), html=False), name="releases")
 
 
 @app.get("/")

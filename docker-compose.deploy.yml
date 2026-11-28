@@ -28,4 +28,10 @@ services:
       # FFMPEG_DOWNLOAD_URL: "https://example.com/ffmpeg-master-latest-linux64-gpl.tar.xz"
       # 也可以自己放静态 ffmpeg 到 ./data/bin/ 后指定：
       # FFMPEG_BIN: "/data/bin/ffmpeg"
+      # 在线更新：包放在 /data/releases（持久卷），网页「设置 → 版本与更新」
+      # 默认从这里读取；指向固定域名时设置 UPDATE_BASE_URL 即可。
+      RELEASES_DIR: "${RELEASES_DIR:-/data/releases}"
+      UPDATE_BASE_URL: "${UPDATE_BASE_URL:-}"
+      # 更新后默认由 restart: unless-stopped 拉起容器；如需自定义重启命令：
+      # WHALEASR_RESTART_CMD: "supervisorctl restart whaleasr"
     restart: unless-stopped

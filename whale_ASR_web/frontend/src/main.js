@@ -19,6 +19,7 @@ import {
 } from "./features/storage.js";
 import { loadTokens, createToken, revokeToken, deleteToken, renderSkillTokens, copyText } from "./features/tokens.js";
 import { downloadSkill, previewSkill } from "./features/skill.js";
+import { bindUpdate, initUpdate } from "./features/update.js";
 import {
   bindBatchActions, clearUI, fullReset, removeSelectedFile, renderBatch, renderFileInfo,
   startUpload, validateFiles,
@@ -221,6 +222,8 @@ function bind() {
   $("#skillBaseUrl").value = location.origin && location.origin !== "null"
     ? location.origin
     : "http://127.0.0.1:12888";
+
+  bindUpdate();
 }
 
 // ---------------------------------------------------------------- bootstrap
@@ -239,6 +242,7 @@ function startApp() {
   loadStats();
   loadHistory();
   loadTokens();
+  initUpdate();
   clearInterval(state.statsTimer);
   state.statsTimer = setInterval(() => {
     loadStats();

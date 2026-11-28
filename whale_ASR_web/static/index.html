@@ -7,8 +7,8 @@
 <title data-i18n="app.title">鲸听 WhaleASR · 本地语音转写</title>
 <link rel="icon" type="image/png" href="favicon.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <script type="module" crossorigin src="/static/assets/index-WLYYnZom.js"></script>
-  <link rel="stylesheet" crossorigin href="/static/assets/index-BgLJmnDP.css">
+  <script type="module" crossorigin src="/static/assets/index-CbiMkpLi.js"></script>
+  <link rel="stylesheet" crossorigin href="/static/assets/index-DF6T-Q7V.css">
 </head>
 <body>
 <div class="auth-gate" id="authGate" hidden>
@@ -88,6 +88,7 @@
       <span class="pill" id="pillModel">模型检测中…</span>
       <span class="pill" id="pillBackend">后端检测中…</span>
       <span class="pill" id="pillQueue">队列 —</span>
+      <span class="pill version-pill" id="pillVersion" data-i18n-title="update.pillTitle" data-i18n-aria="update.pillTitle" title="版本" aria-label="版本">v—</span>
       <select class="lang-select" id="langSelect" data-lang-select data-i18n-aria="app.langLabel" aria-label="界面语言">
         <option value="zh" data-i18n="settings.lang.zh">中文（普通话）</option>
         <option value="yue" data-i18n="settings.lang.yue">粤语</option>
@@ -537,6 +538,28 @@
         首次登录必须修改为强密码（至少 12 位，包含大小写、数字、符号中的 3 类）。
         修改成功后浏览器会自动下载一份记录账户和密码的 TXT，请离线保存。
       </div>
+    </div>
+
+    <div class="card" id="updateCard">
+      <h2 data-i18n="update.title">版本与更新</h2>
+      <div class="update-versions">
+        <span><span data-i18n="update.current">当前版本</span> <b class="mono" id="updateCurrent">—</b></span>
+        <span><span data-i18n="update.latest">最新版本</span> <b class="mono" id="updateLatest">—</b></span>
+      </div>
+      <div class="field">
+        <label for="setUpdateBase" data-i18n="update.source">更新源地址</label>
+        <input type="text" id="setUpdateBase" class="mono" placeholder="http://192.168.2.22:12888/releases" />
+        <span class="help" data-i18n="update.sourceHelp">安装包发布地址，通常指向发布服务器的 /releases 目录；留空表示关闭在线更新。</span>
+      </div>
+      <div class="row">
+        <button class="ghost" id="btnSaveUpdateSource" type="button" data-i18n="update.saveSource">保存更新源</button>
+        <button class="primary" id="btnCheckUpdate" type="button" data-i18n="update.check">检查更新</button>
+        <button class="danger" id="btnApplyUpdate" type="button" data-i18n="update.apply" hidden>立即更新</button>
+        <label class="check"><input type="checkbox" id="setUpdateAuto" /> <span data-i18n="update.autoCheck">启动时自动检查</span></label>
+      </div>
+      <div class="help update-status" id="updateStatus" data-role="update-status"></div>
+      <pre class="update-notes" id="updateNotes" hidden></pre>
+      <div class="notice info" data-i18n="update.hint">更新会先校验 sha256 并备份当前版本；容器部署更新后会自动重启。</div>
     </div>
 
     <div class="row">

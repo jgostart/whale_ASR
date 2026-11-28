@@ -129,6 +129,49 @@ docker exec whaleasr ls -l /app/bin/cpu /app/bin/avx2 /models
 浏览器打开 `http://127.0.0.1:12888`。管理员账户已初始化，
 `/health` 在初始化后返回 401（需登录或携带令牌），属正常现象。
 
+网页右上角显示当前版本号；「设置 → 版本与更新」可以检查并一键升级。
+
+## 在线更新
+
+前后端更新包由 `/releases` 静态目录提供（默认 `/data/releases`，即宿主机
+`./data/releases`）。发布流程：
+
+```bash
+# 1. 本地构建前端 + 打包（版本号来自 whale_ASR_web/version.json）
+python scripts/make_release.py
+
+# 2. 上传到某个实例的 /releases（也可以自己用 nginx/对象存储托管）
+sh scripts/publish_release.sh root@124.223.200.162:/opt/whale_ASR/data/releases
+
+# 3. 网页「设置 → 版本与更新」填写更新源，例如：
+#    http://<发布服务器>:12888/releases
+#    或固定域名 https://example.com/whaleasr/releases
+```
+
+更新器会：
+
+1. 读取 `latest.json`，比较版本号；
+2. 下载前端/后端包并校验 `sha256`；
+3. 备份当前版本到 `/data/updates/backup-<旧版本>-<时间>`（保留最近 5 份）；
+4. 替换 `/app` 下的 Python 后端与 `/app/static` 前端；
+5. 在容器内自动退出，由 `restart: unless-stopped` 拉起新版本。
+
+也可以不用网页，直接在服务器上检查：
+
+```bash
+docker exec whaleasr /opt/venv/bin/python -c "import sys; sys.path.insert(0,'/app'); import updater, json; print(json.dumps(updater.check_for_update('http://<发布源>/releases'), ensure_ascii=False, indent=2))"
+```
+
+宿主机源码部署可用 `scripts/update-server.sh` 重建镜像（会先备份镜像和源码）：
+
+```bash
+sh scripts/update-server.sh /opt/whale_ASR
+```
+
+> 注意：网页在线更新修改的是容器内 `/app`，与宿主机 `/opt/whale_ASR` 源码相互
+> 独立；下次执行 `docker compose build` 会以宿主机源码为准。需要长期保持时，
+> 请同步更新宿主机源码，或直接把 `/releases` 包作为唯一发布来源。
+
 
 
 服务器命令行重置/设置密码：

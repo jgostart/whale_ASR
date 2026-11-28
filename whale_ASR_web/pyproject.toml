@@ -1,6 +1,6 @@
 [project]
 name = "whaleasr"
-version = "0.1.0"
+version = "0.2.0"
 description = "WhaleASR 鲸听 — local ASR web UI, agent skill and Dify endpoint"
 license = { text = "Apache-2.0" }
 readme = "README.md"

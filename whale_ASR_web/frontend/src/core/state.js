@@ -34,4 +34,8 @@ export const state = {
   tokenSecrets: {},  // id -> raw token, kept only for tokens created this session
   skillTokenId: "",
   statsTimer: null,
+
+  // version / updater
+  systemInfo: null,
+  updateInfo: null,
 };

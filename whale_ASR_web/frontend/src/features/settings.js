@@ -5,6 +5,7 @@ import { state } from "../core/state.js";
 import { loadEnv } from "./env.js";
 import { loadStorage } from "./storage.js";
 import { downloadCredentials } from "./auth.js";
+import { syncUpdateSettings } from "./update.js";
 
 export async function loadSettings(options) {
   const applyLanguage = !(options && options.applyLanguage === false);
@@ -58,6 +59,11 @@ export async function loadSettings(options) {
     $("#accountName").textContent = state.auth && state.auth.username
       ? t("settings.accountName", { name: state.auth.username }) : "";
     $("#settingsFile").textContent = data.settings_file || "";
+    syncUpdateSettings(data);
+    const currentVersion = $("#updateCurrent");
+    if (currentVersion && state.systemInfo && state.systemInfo.version) {
+      currentVersion.textContent = "v" + state.systemInfo.version;
+    }
   } catch (err) {
     toast(t("settings.loadFailed", { message: err.message }), "err");
   }
@@ -85,6 +91,8 @@ export async function saveSettings() {
     vad_path: $("#setVad").value.trim(),
     data_dir: $("#setDataDir").value.trim(),
     db_path: $("#setDbPath").value.trim(),
+    update_base_url: $("#setUpdateBase").value.trim(),
+    update_auto_check: $("#setUpdateAuto").checked,
   };
 
   try {
