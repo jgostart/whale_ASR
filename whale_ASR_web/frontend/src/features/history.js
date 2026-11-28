@@ -264,25 +264,30 @@ function renderHistory(data) {
   }
   const list = box.querySelector(".hist-list");
 
-  const seen = new Set();
   const validIds = new Set(tasks.map((task) => task.task_id));
   Array.from(state.historySelected).forEach((id) => {
     if (!validIds.has(id)) state.historySelected.delete(id);
   });
+  // Drop rows that disappeared first, so the ordering pass never has to hop
+  // over a node that is about to be removed.
+  Array.from(items.keys()).forEach((id) => {
+    if (!validIds.has(id)) destroyItem(id);
+  });
+
+  // Reorder with a cursor instead of appending every row: moving a row detaches
+  // it from the document, which resets the scroll position of any open
+  // transcript inside it and makes the lyrics jump to the top while following
+  // playback. Untouched rows stay where they are.
+  let cursor = list.firstElementChild;
   tasks.forEach((task) => {
-    seen.add(task.task_id);
     let item = items.get(task.task_id);
     if (!item) {
       item = createItem(task);
       items.set(task.task_id, item);
     }
     updateItem(item, task);
-    // appendChild also reorders existing nodes without losing open state / audio.
-    list.appendChild(item.node);
-  });
-
-  Array.from(items.keys()).forEach((id) => {
-    if (!seen.has(id)) destroyItem(id);
+    if (item.node === cursor) cursor = cursor.nextElementSibling;
+    else list.insertBefore(item.node, cursor);
   });
 
   const countEl = $("#historyCount");
