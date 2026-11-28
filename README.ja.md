@@ -124,7 +124,7 @@ whale_ASR/
 
 ### ローカル / Windows
 
-> 一般ユーザーはソースからビルドする必要はありません。[GitHub Releases](https://github.com/jgostart/whale_ASR/releases) から `WhaleASR-windows-x64-avx2-vulkan.zip` をダウンロードし、解凍して `WhaleASR.exe` を実行してください。
+> 一般ユーザーはソースからビルドする必要はありません。[GitHub Releases](https://github.com/jgostart/whale_ASR/releases/latest) を確認するか、[Windows ZIP を直接ダウンロード](https://github.com/jgostart/whale_ASR/releases/latest/download/WhaleASR-windows-x64-avx2-vulkan.zip)してください。解凍後 `WhaleASR.exe` を実行します。
 
 ```powershell
 cd L:\whale_ASR\whale_ASR_web

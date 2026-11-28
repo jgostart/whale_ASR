@@ -144,7 +144,7 @@ whale_ASR/
 
 ### 本机 / Windows
 
-> 普通用户无需从源码构建。可直接在 [GitHub Releases](https://github.com/jgostart/whale_ASR/releases) 下载 `WhaleASR-windows-x64-avx2-vulkan.zip`，解压后运行 `WhaleASR.exe`。
+> 普通用户无需从源码构建。可在 [GitHub Releases](https://github.com/jgostart/whale_ASR/releases/latest) 查看发布说明，或 [直接下载 Windows ZIP](https://github.com/jgostart/whale_ASR/releases/latest/download/WhaleASR-windows-x64-avx2-vulkan.zip)；解压后运行 `WhaleASR.exe`。
 
 ```powershell
 cd L:\whale_ASR\whale_ASR_web

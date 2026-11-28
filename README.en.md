@@ -135,7 +135,7 @@ whale_ASR/
 
 ### Local / Windows
 
-> End users do not need to build from source. Download `WhaleASR-windows-x64-avx2-vulkan.zip` from [GitHub Releases](https://github.com/jgostart/whale_ASR/releases), unzip it, and run `WhaleASR.exe`.
+> End users do not need to build from source. See [GitHub Releases](https://github.com/jgostart/whale_ASR/releases/latest) or [download the Windows ZIP directly](https://github.com/jgostart/whale_ASR/releases/latest/download/WhaleASR-windows-x64-avx2-vulkan.zip); unzip it and run `WhaleASR.exe`.
 
 ```powershell
 cd L:\whale_ASR\whale_ASR_web
