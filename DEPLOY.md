@@ -1,7 +1,5 @@
 # WhaleASR 服务器部署说明（uv + Debian 13）
 
-> 当前状态：已部署在 `/opt/whale_ASR` 并运行，访问 `http://124.223.200.162:12888`。
-> 腾讯云安全组与 ufw 均已放行 TCP 12888，数据卷 `/opt/whale_ASR/data` 已持久化。
 
 ## Docker Hub 镜像
 
@@ -52,7 +50,6 @@ docker pull jgostart/whale_asr:avx2
 
 | 项目 | 值 |
 | --- | --- |
-| 服务器 | `124.223.200.162`（Ubuntu，Docker 29.9） |
 | 部署目录 | `/opt/whale_ASR` |
 | 基础镜像 | `docker.1ms.run/debian:13`（`3cda3ca472ce`） |
 | 应用镜像 | `whaleasr:uv` |
@@ -129,15 +126,10 @@ docker exec whaleasr ls -l /app/bin/cpu /app/bin/avx2 /models
 
 ## 访问
 
-浏览器打开 `http://124.223.200.162:12888`。管理员账户已初始化，
+浏览器打开 `http://127.0.0.1:12888`。管理员账户已初始化，
 `/health` 在初始化后返回 401（需登录或携带令牌），属正常现象。
 
-SSH 隧道备用方式：
 
-```bash
-ssh -i <私钥> -L 12888:127.0.0.1:12888 root@124.223.200.162
-# 然后访问 http://127.0.0.1:12888
-```
 
 服务器命令行重置/设置密码：
 
