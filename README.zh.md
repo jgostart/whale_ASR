@@ -79,10 +79,11 @@ micro-CER 是**字符错误率**，计算方式为 `(替换 + 删除 + 插入) /
 
 ## 实时与富文本
 
-- **实时转写：当前版本不支持。** 推理以完整音频文件或 VAD / 自动切分后的分段为单位，
-  上传后排队，整段完成后返回结果；没有 WebSocket / SSE 流式输出，不适合麦克风边说边出字。
-  模型本身是非自回归 CTC、单段推理很快，但本项目的链路是离线批处理。上游生态有
-  `streaming-sensevoice` 等伪流式方案（分块 + 截断注意力），本项目暂未集成。
+- **实时转写：可选支持。** 需要额外编译官方的 `sensevoice-server`（同一套 FunASR
+  llama.cpp 运行时和 GGUF 模型），步骤见 [engine/README.md](engine/README.md)。编译后
+  WhaleASR 会自动启动它，并在「实时转写」页通过 WebSocket 返回 partial 文本和 VAD 断句
+  final；设置里可以选择自动 / 通用 CPU / AVX / AVX2。默认的 `llama-funasr-*` CLI 仍是一次性批处理，不影响整段上传转写。麦克风需要
+  安全上下文（`localhost` 或 HTTPS）。
 - **富文本情感：已支持按任务开启。** 上传区可勾选「输出富文本情感（仅当前任务有效）」，
   设置页可以设置是否默认开启。开启后后端会给推理进程加 `--keep-tags`，
   SenseVoiceSmall 输出类似：

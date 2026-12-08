@@ -11,7 +11,7 @@ if ($LASTEXITCODE) { throw "Dependency installation failed" }
 if ($LASTEXITCODE) { throw "Frontend dependency installation failed" }
 & npm.cmd --prefix whale_ASR_web/frontend run build
 if ($LASTEXITCODE) { throw "Frontend build failed" }
-& whale_ASR_web/.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean --onedir --contents-directory . --name WhaleASR --icon scripts/whaleasr.ico --paths whale_ASR_web --collect-all uvicorn --collect-all fastapi --collect-all pydantic --add-data "whale_ASR_web/static;static" scripts/windows-entry.py
+& whale_ASR_web/.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean --onedir --contents-directory . --name WhaleASR --icon scripts/whaleasr.ico --paths whale_ASR_web --collect-all uvicorn --collect-all fastapi --collect-all pydantic --collect-all websockets --add-data "whale_ASR_web/static;static" scripts/windows-entry.py
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 foreach ($backend in @("avx2", "vulkan")) {
     $source = "engine/funasr-llamacpp-windows-x64-$backend"
@@ -20,6 +20,17 @@ foreach ($backend in @("avx2", "vulkan")) {
     Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Extension -in @(".exe", ".dll") -or $_.Name -match "^(README|LICENSE|COPYING)" } | Copy-Item -Destination "dist/WhaleASR/bin/$backend" -Force
 }
 Get-ChildItem engine/funasr-llamacpp-windows-x64-cpu -File | Where-Object { $_.Extension -in @(".exe", ".dll") -or $_.Name -match "^(README|LICENSE|COPYING)" } | Copy-Item -Destination dist/WhaleASR/bin -Force
+$streamVariants = @(
+    @{ Source = "engine/sensevoice-server-windows-x64"; Dest = "dist/WhaleASR/bin" },
+    @{ Source = "engine/sensevoice-server-windows-x64-avx"; Dest = "dist/WhaleASR/bin/avx" },
+    @{ Source = "engine/sensevoice-server-windows-x64-avx2"; Dest = "dist/WhaleASR/bin/avx2" }
+)
+foreach ($variant in $streamVariants) {
+    if (Test-Path "$($variant.Source)/sensevoice-server.exe") {
+        New-Item -ItemType Directory -Force $variant.Dest | Out-Null
+        Get-ChildItem $variant.Source -File | Where-Object { $_.Extension -in @(".exe", ".dll") } | Copy-Item -Destination $variant.Dest -Force
+    }
+}
 foreach ($model in @("sensevoice-small-q8.gguf", "fsmn-vad.gguf")) {
     $source = "funasr-gguf/$model"
     if (!(Test-Path $source)) { throw "Missing model: $source" }

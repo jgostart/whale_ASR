@@ -20,7 +20,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, File, Form, Header, Query, Request, UploadFile
+from fastapi import (
+    Depends, FastAPI, File, Form, Header, Query, Request, UploadFile,
+    WebSocket, WebSocketDisconnect,
+)
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import (
     FileResponse,
@@ -35,6 +38,7 @@ from pydantic import BaseModel, ConfigDict
 import db as store
 import skillgen
 import storage_mgr
+import streaming
 import sysinfo
 import updater
 from config import (
@@ -1258,6 +1262,10 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         _workers_stopping = True
+        try:
+            await asyncio.to_thread(streaming.get_server().stop)
+        except Exception:  # noqa: BLE001 - shutdown must not fail
+            pass
 
 
 app = FastAPI(
@@ -1286,9 +1294,15 @@ async def _secure_response(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault(
-        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-    )
+    if path == "/static/live" or path.startswith("/static/live/"):
+        # Only the realtime page may request the microphone.
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(self), geolocation=()"
+        )
+    else:
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
     if (
         request.url.scheme == "https"
         or request.headers.get("x-forwarded-proto", "").lower() == "https"
@@ -2149,6 +2163,125 @@ async def openai_transcriptions(
             ],
         }
     return {"text": text}
+
+
+# ============================================================ realtime / streaming
+@app.get("/api/stream/status")
+async def stream_status(_: None = Depends(require_login)):
+    return await asyncio.to_thread(streaming.get_server().status)
+
+
+@app.post("/api/stream/start")
+async def stream_start(_: None = Depends(require_login)):
+    try:
+        return await asyncio.to_thread(streaming.get_server().ensure_started)
+    except streaming.StreamError as exc:
+        raise AppError(
+            500,
+            "stream_unavailable",
+            "实时转写服务启动失败",
+            str(exc),
+        )
+
+
+@app.post("/api/stream/stop")
+async def stream_stop(_: None = Depends(require_login)):
+    await asyncio.to_thread(streaming.get_server().stop)
+    return {"ok": True}
+
+
+@app.websocket("/v1/realtime")
+async def realtime_proxy(ws: WebSocket):
+    """Proxy the browser WebSocket to the local sensevoice-server.
+
+    Keeping the browser on the WhaleASR origin means LAN/remote deployments do
+    not need to expose the unauthenticated C++ server port.
+    """
+    settings = get_settings()
+    if settings.auth_enabled:
+        user = store.verify_session(ws.cookies.get(SESSION_COOKIE))
+        if not user:
+            await ws.close(code=1008, reason="login required")
+            return
+
+    try:
+        info = await asyncio.to_thread(streaming.get_server().ensure_started)
+    except streaming.StreamError as exc:
+        await ws.accept()
+        await ws.send_text(json.dumps({
+            "type": "error",
+            "error": {"message": str(exc)},
+        }, ensure_ascii=False))
+        await ws.close(code=1011)
+        return
+
+    try:
+        import websockets
+    except ImportError:
+        await ws.accept()
+        await ws.send_text(json.dumps({
+            "type": "error",
+            "error": {"message": "缺少 websockets 依赖，请运行 uv sync 或 pip install websockets"},
+        }, ensure_ascii=False))
+        await ws.close(code=1011)
+        return
+
+    await ws.accept()
+    uri = f"ws://127.0.0.1:{info['port']}/v1/realtime?intent=transcription"
+
+    async def client_to_server(backend) -> None:
+        while True:
+            message = await ws.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            text = message.get("text")
+            if text is not None:
+                await backend.send(text)
+                continue
+            data = message.get("bytes")
+            if data is not None:
+                await backend.send(data)
+
+    async def server_to_client(backend) -> None:
+        async for message in backend:
+            if isinstance(message, bytes):
+                await ws.send_bytes(message)
+            else:
+                await ws.send_text(message)
+
+    try:
+        async with websockets.connect(
+            uri,
+            max_size=None,
+            ping_interval=20,
+            ping_timeout=20,
+            open_timeout=15,
+        ) as backend:
+            tasks = [
+                asyncio.create_task(client_to_server(backend)),
+                asyncio.create_task(server_to_client(backend)),
+            ]
+            _done, pending = await asyncio.wait(
+                tasks, return_when=asyncio.FIRST_COMPLETED
+            )
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+    except WebSocketDisconnect:
+        pass
+    except Exception as exc:  # noqa: BLE001 - report instead of a silent close
+        try:
+            await ws.send_text(json.dumps({
+                "type": "error",
+                "error": {"message": f"流式服务连接失败：{exc}"},
+            }, ensure_ascii=False))
+        except Exception:  # noqa: BLE001
+            pass
+    finally:
+        try:
+            await ws.close()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 # ============================================================ environment

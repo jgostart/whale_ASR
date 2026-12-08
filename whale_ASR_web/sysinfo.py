@@ -60,19 +60,23 @@ def _windows_feature(feature_id: int) -> Optional[bool]:
 def cpu_info() -> Dict[str, object]:
     system = platform.system()
     flags = ""
+    avx: Optional[bool] = None
     avx2: Optional[bool] = None
     avx512: Optional[bool] = None
 
     if system == "Linux":
         flags = _linux_flags()
+        avx = "avx" in flags
         avx2 = "avx2" in flags
         avx512 = "avx512f" in flags
     elif system == "Darwin":
         flags = _mac_flags()
+        avx = "avx" in flags
         avx2 = "avx2" in flags
         avx512 = "avx512f" in flags
     elif system == "Windows":
-        # PF_AVX2_INSTRUCTIONS_AVAILABLE = 40, PF_AVX512F = 41
+        # PF_AVX_INSTRUCTIONS_AVAILABLE = 39, PF_AVX2 = 40, PF_AVX512F = 41
+        avx = _windows_feature(39)
         avx2 = _windows_feature(40)
         avx512 = _windows_feature(41)
 
@@ -85,6 +89,7 @@ def cpu_info() -> Dict[str, object]:
         "arch": platform.machine(),
         "processor": platform.processor() or platform.machine(),
         "cores": cores,
+        "avx": avx,
         "avx2": avx2,
         "avx512": avx512,
         "avx2_hint": (

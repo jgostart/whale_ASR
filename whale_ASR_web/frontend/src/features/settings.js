@@ -51,6 +51,13 @@ export async function loadSettings(options) {
     $("#setModel").placeholder = eff.model_path || autoPlaceholder;
     $("#setVad").value = data.vad_path || "";
     $("#setVad").placeholder = eff.vad_path || autoPlaceholder;
+    const streamBin = $("#setStreamBin");
+    if (streamBin) {
+      streamBin.value = data.stream_bin || "";
+      streamBin.placeholder = eff.stream_bin || autoPlaceholder;
+    }
+    const streamBackend = $("#setStreamBackend");
+    if (streamBackend) streamBackend.value = data.stream_backend || "auto";
     $("#setDataDir").value = data.data_dir || "";
     $("#setDataDir").placeholder = eff.data_dir || autoPlaceholder;
     $("#setDbPath").value = data.db_path || "";
@@ -89,6 +96,8 @@ export async function saveSettings() {
     llama_bin_vulkan: $("#setLlamaVulkan").value.trim(),
     model_path: $("#setModel").value.trim(),
     vad_path: $("#setVad").value.trim(),
+    stream_bin: $("#setStreamBin") ? $("#setStreamBin").value.trim() : "",
+    stream_backend: $("#setStreamBackend") ? $("#setStreamBackend").value : "auto",
     data_dir: $("#setDataDir").value.trim(),
     db_path: $("#setDbPath").value.trim(),
     update_base_url: $("#setUpdateBase").value.trim(),

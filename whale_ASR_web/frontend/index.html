@@ -105,6 +105,7 @@
     <button data-tab="tokens" data-i18n="app.tabs.tokens">令牌管理</button>
     <button data-tab="skill" data-i18n="app.tabs.skill">Skill 导出</button>
     <button data-tab="settings" data-i18n="app.tabs.settings">设置</button>
+    <button type="button" onclick="window.open('/static/live/index.html','_blank','noopener')" data-i18n="app.tabs.live">实时转写</button>
   </nav>
 
   <!-- ============================================================ 转写 -->
@@ -494,6 +495,21 @@
         <div class="field">
           <label for="setVad" data-i18n="settings.vad">FSMN-VAD 模型</label>
           <input type="text" id="setVad" class="mono" />
+        </div>
+        <div class="field">
+          <label for="setStreamBin" data-i18n="settings.streamBin">实时转写 sensevoice-server（可选）</label>
+          <input type="text" id="setStreamBin" class="mono" />
+          <span class="help" data-i18n="settings.streamBinHelp">留空自动查找 engine/sensevoice-server-windows-x64/sensevoice-server.exe；编译方法见 engine/README.md。</span>
+        </div>
+        <div class="field">
+          <label for="setStreamBackend" data-i18n="settings.streamBackend">实时转写后端</label>
+          <select id="setStreamBackend">
+            <option value="auto" data-i18n="settings.streamBackendAuto">自动（AVX2 > AVX > CPU）</option>
+            <option value="cpu" data-i18n="settings.streamBackendCpu">通用 CPU（SSE4.2）</option>
+            <option value="avx" data-i18n="settings.streamBackendAvx">AVX</option>
+            <option value="avx2" data-i18n="settings.streamBackendAvx2">AVX2</option>
+          </select>
+          <span class="help" data-i18n="settings.streamBackendHelp">自动模式按 AVX2 → AVX → 通用 CPU 选择对应版本；只影响实时转写，不影响整段上传转写。</span>
         </div>
         <div class="field">
           <label for="setDataDir" data-i18n="settings.dataDir">缓存 / 输出目录</label>

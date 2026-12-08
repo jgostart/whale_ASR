@@ -181,6 +181,69 @@ def default_llama_bin_vulkan() -> str:
     return str(candidates[0])
 
 
+def _stream_exe() -> str:
+    return "sensevoice-server.exe" if platform.system() == "Windows" else "sensevoice-server"
+
+
+def default_stream_bin() -> str:
+    """Generic CPU streaming server (SSE4.2 baseline, safe on any x64)."""
+    env = os.environ.get("STREAM_BIN")
+    if env:
+        return str(Path(env).expanduser())
+    exe = _stream_exe()
+    candidates = [
+        ENGINE_ROOT / "sensevoice-server-windows-x64" / exe,
+        ENGINE_ROOT / "sensevoice-server-linux-x64" / exe,
+        ENGINE_ROOT / "funasr-llamacpp-windows-x64-cpu" / exe,
+        ENGINE_ROOT / "funasr-llamacpp-linux-x64" / exe,
+        FUNASR_ROOT / "sensevoice-server" / exe,
+        PROJECT_ROOT / "bin" / exe,
+        Path("/app/bin") / exe,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return str(candidates[0])
+
+
+def default_stream_bin_avx() -> str:
+    """AVX-only streaming server (no AVX2 requirement)."""
+    env = os.environ.get("STREAM_BIN_AVX")
+    if env:
+        return str(Path(env).expanduser())
+    exe = _stream_exe()
+    candidates = [
+        ENGINE_ROOT / "sensevoice-server-windows-x64-avx" / exe,
+        ENGINE_ROOT / "sensevoice-server-linux-x64-avx" / exe,
+        PROJECT_ROOT / "bin" / "avx" / exe,
+        Path("/app/bin/avx") / exe,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return str(candidates[0])
+
+
+def default_stream_bin_avx2() -> str:
+    """AVX2/FMA/F16C/BMI2 streaming server; only run on AVX2-capable CPUs."""
+    env = os.environ.get("STREAM_BIN_AVX2")
+    if env:
+        return str(Path(env).expanduser())
+    exe = _stream_exe()
+    candidates = [
+        ENGINE_ROOT / "sensevoice-server-windows-x64-avx2" / exe,
+        ENGINE_ROOT / "sensevoice-server-linux-x64-avx2" / exe,
+        ENGINE_ROOT / "funasr-llamacpp-windows-x64-avx2" / exe,
+        ENGINE_ROOT / "funasr-llamacpp-linux-x64-avx2" / exe,
+        PROJECT_ROOT / "bin" / "avx2" / exe,
+        Path("/app/bin/avx2") / exe,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return str(candidates[0])
+
+
 def default_model_path() -> str:
     env = os.environ.get("MODEL_PATH") or os.environ.get("SENSEVOICE_MODEL")
     if env:
@@ -242,6 +305,14 @@ class Settings(BaseModel):
     llama_bin_vulkan: str = ""
     inference_backend: str = "auto"
 
+    # Optional native realtime server (SenseVoice + FSMN-VAD over WebSocket).
+    # ``stream_backend`` is independent from the offline ``inference_backend``:
+    # auto prefers the AVX2 build when the CPU supports it.
+    stream_bin: str = ""
+    stream_backend: str = "auto"
+    stream_port: int = Field(8040, ge=1024, le=65535)
+    stream_threads: int = Field(0, ge=0, le=128)
+
     model_path: str = ""
     vad_path: str = ""
     ffmpeg_path: str = ""
@@ -254,6 +325,12 @@ class Settings(BaseModel):
     def _validate_backend(cls, value: str) -> str:
         value = (value or "auto").strip().lower()
         return value if value in {"auto", "cpu", "avx2", "cuda", "vulkan"} else "auto"
+
+    @field_validator("stream_backend")
+    @classmethod
+    def _validate_stream_backend(cls, value: str) -> str:
+        value = (value or "auto").strip().lower()
+        return value if value in {"auto", "cpu", "avx", "avx2"} else "auto"
 
     infer_concurrency: int = Field(1, ge=1, le=32)
     infer_timeout_sec: int = Field(1800, ge=30, le=86400)
@@ -292,6 +369,10 @@ _ENV_OVERRIDES = {
     "llama_bin_cuda": "LLAMA_BIN_CUDA",
     "llama_bin_vulkan": "LLAMA_BIN_VULKAN",
     "inference_backend": "ASR_BACKEND",
+    "stream_bin": "STREAM_BIN",
+    "stream_backend": "STREAM_BACKEND",
+    "stream_port": "STREAM_PORT",
+    "stream_threads": "STREAM_THREADS",
     "model_path": "MODEL_PATH",
     "vad_path": "VAD_PATH",
     "ffmpeg_path": "FFMPEG_BIN",
@@ -408,6 +489,12 @@ def effective_paths(settings: Optional[Settings] = None) -> Dict[str, str]:
         "llama_bin_cuda": settings.llama_bin_cuda or default_llama_bin_cuda(),
         "llama_bin_vulkan": settings.llama_bin_vulkan or default_llama_bin_vulkan(),
         "inference_backend": settings.inference_backend,
+        "stream_bin": settings.stream_bin or default_stream_bin(),
+        "stream_bin_avx": default_stream_bin_avx(),
+        "stream_bin_avx2": default_stream_bin_avx2(),
+        "stream_backend": settings.stream_backend,
+        "stream_port": settings.stream_port,
+        "stream_threads": settings.stream_threads,
         "model_path": settings.model_path or default_model_path(),
         "vad_path": settings.vad_path or default_vad_path(),
         "data_dir": settings.data_dir or default_data_dir(),

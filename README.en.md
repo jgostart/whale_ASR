@@ -57,13 +57,13 @@ The same benchmark puts whisper.cpp at 22–31%. See [BENCHMARKS.md](whale_ASR_w
 
 ## Realtime and rich text
 
-- **Realtime transcription is not supported in this version.** Inference works on a
-  complete audio file or on VAD / auto-split chunks. Uploads are queued and results
-  return when a chunk finishes; there is no WebSocket / SSE streaming, so it is not
-  suitable for live microphone dictation. The model itself is non-autoregressive CTC
-  and single-chunk inference is fast, but this project's pipeline is offline batch
-  processing. Upstream has pseudo-streaming options such as `streaming-sensevoice`
-  (chunking + truncated attention), which this project has not integrated yet.
+- **Realtime transcription is available as an optional component.** Build the upstream
+  `sensevoice-server` (the same FunASR llama.cpp runtime and GGUF files) as described in
+  [engine/README.md](engine/README.md). WhaleASR starts it on demand and exposes a
+  “Live transcription” page (with auto / CPU / AVX / AVX2 selection) with microphone WebSocket partials and VAD-endpointed
+  finals. The default `llama-funasr-*` CLI remains one-shot batch inference, so normal
+  uploads are unchanged. Microphone access requires a secure context (`localhost` or
+  HTTPS).
 - **Rich-text metadata is available per task.** The upload area has an “Output rich-text
   metadata (this task only)” checkbox, and Settings can enable it by default. When on,
   the backend adds `--keep-tags` to the inference process and SenseVoiceSmall emits:
